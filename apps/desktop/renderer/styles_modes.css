@@ -1,0 +1,97 @@
+/* local.12 R2 changes presentation only. The original workbench stays mounted. */
+#general-nav { display:none; }
+.mode-badge { border:1px solid #665a77;border-radius:999px;padding:5px 9px;font-size:10px;color:var(--blue);white-space:nowrap; }
+body[data-ui-mode="general"] .developer-only { display:none!important; }
+body[data-ui-mode="general"] .explorer-toolbar > .tabs { display:none; }
+body[data-ui-mode="general"] #general-nav { display:flex;flex-wrap:wrap;gap:5px;flex:1 1 440px;min-width:0; }
+#general-nav button { background:transparent;border-color:transparent;color:var(--muted);font-size:12px;min-height:36px; }
+#general-nav button[aria-current="page"] { border-color:#956b51;background:#362d2b;color:var(--accent); }
+body[data-ui-mode="general"] .scope-card,
+body[data-ui-mode="general"] .shared-status strong,
+body[data-ui-mode="general"] .section-title .eyebrow,
+body[data-ui-mode="general"] .relation-editor,
+body[data-ui-mode="general"] .classification-explorer,
+body[data-ui-mode="general"] .renderer-mode,
+body[data-ui-mode="general"] .renderer-status,
+body[data-ui-mode="general"] .context-view,
+body[data-ui-mode="general"] .organizer-computer { display:none!important; }
+body[data-ui-mode="general"] .topbar .brand span { max-width:34em; }
+body[data-ui-mode="general"] .shared-status { justify-content:space-between; }
+body[data-ui-mode="general"] .shared-status #last-refresh { margin-left:auto; }
+body[data-ui-mode="general"][data-general-area="connect"] #memory-organizer,
+body[data-ui-mode="general"][data-general-area="connect"] #memory-center,
+body[data-ui-mode="general"][data-general-area="organize"] #client-setup { display:none!important; }
+body[data-ui-mode="general"] #memory-organizer .organizer-tools,
+body[data-ui-mode="general"] #memory-organizer .organizer-proposal pre,
+body[data-ui-mode="general"] #memory-organizer code,
+body[data-ui-mode="general"] #memory-organizer .organizer-relation-suggestion,
+body[data-ui-mode="general"] #client-setup code,
+body[data-ui-mode="general"] #client-setup .setup-config-diff { display:none!important; }
+body[data-ui-mode="general"] #memory-center .center-agent-section { display:none; }
+body[data-ui-mode="general"] #memory-center .center-maintenance { margin-top:20px; }
+body[data-ui-mode="general"][data-general-area="settings"] .workspace,
+body[data-ui-mode="developer"]:has(#settings-view:not([hidden])) .workspace { grid-template-columns:236px minmax(0,1fr); }
+body:has(#settings-view:not([hidden])) .inspector { display:none!important; }
+body:has(#settings-view:not([hidden])) .project-filter-label,
+body:has(#settings-view:not([hidden])) .universe-options,
+body:has(#memories-view:not([hidden])) .universe-options { display:none; }
+.general-memories-view,.settings-view { padding:24px;overflow:auto; }
+.general-view-heading { margin-bottom:22px; }
+.general-view-heading h2 { font-size:27px;margin:5px 0 10px;line-height:1.4; }
+.general-memory-grid { display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px; }
+.general-memory-card { min-width:0;padding:18px;border:1px solid var(--line);border-radius:14px;background:var(--panel);overflow-wrap:anywhere; }
+.general-memory-card.selected { border-color:var(--accent); }
+.general-memory-title { display:block;width:100%;text-align:left;font-size:16px;line-height:1.65;font-weight:600;padding:0;border:0;background:transparent; }
+.general-memory-title:hover:not(:disabled) { color:var(--accent);background:transparent; }
+.general-memory-state { display:inline-block;margin:10px 0 0;color:var(--amber);font-size:11px; }
+.general-memory-excerpt { font-size:12px;line-height:1.8;color:var(--text);white-space:pre-wrap;max-height:10.8em;overflow:auto; }
+.general-memory-card small { display:block;color:var(--muted);font-size:10px;line-height:1.7;margin-top:7px;overflow-wrap:anywhere; }
+.settings-card { padding:22px;background:var(--panel);border:1px solid var(--line);border-radius:14px;margin-bottom:20px;min-width:0; }
+.settings-card > select { max-width:460px; }
+.settings-card p { line-height:1.85;overflow-wrap:anywhere; }
+.settings-actions { display:flex;gap:10px;flex-wrap:wrap; }
+.settings-card details { border-top:1px solid var(--line);padding-top:12px;margin-top:18px; }
+.settings-card pre { white-space:pre-wrap;overflow-wrap:anywhere;max-height:400px;overflow:auto;font-size:11px;line-height:1.7;background:#111421;padding:13px;border:1px solid var(--line);border-radius:9px; }
+.settings-card textarea { font-family:ui-monospace,monospace;font-size:11px;line-height:1.7; }
+.developer-connection { padding-top:15px;margin-top:18px;border-top:1px solid var(--line); }
+.developer-connection button { margin-top:12px; }
+#developer-status { color:var(--muted); }
+body[data-ui-mode="general"] .detail-actions { display:flex;flex-wrap:wrap;gap:8px; }
+body[data-ui-mode="general"] .detail-actions button { flex:1 1 110px; }
+body[data-ui-mode="general"] .detail-advanced { display:none; }
+@media(max-width:1180px){
+ body[data-ui-mode="general"][data-general-area="settings"] .workspace,
+ body[data-ui-mode="developer"]:has(#settings-view:not([hidden])) .workspace { grid-template-columns:220px minmax(0,1fr); }
+ #general-nav { flex-basis:100%; }
+ .general-memories-view,.settings-view { padding:20px; }
+ .settings-card { padding:18px; }
+}
+@media(max-width:860px){
+ body:has(#settings-view:not([hidden])) .workspace { display:flex; }
+ #general-nav button { flex:1 1 135px; }
+ .general-memories-view,.settings-view { padding:17px; }
+ .general-view-heading h2 { font-size:23px; }
+ .settings-card { padding:16px; }
+}
+
+body[data-ui-mode="developer"] .general-only { display:none!important; }
+body[data-ui-mode="general"][data-general-area="memories"] .rail .memory-list-section { display:none; }
+body[data-ui-mode="general"][data-general-area="settings"] .rail .memory-list-section,
+body[data-ui-mode="general"][data-general-area="connect"] .rail .memory-list-section,
+body[data-ui-mode="general"][data-general-area="organize"] .rail .memory-list-section { display:none; }
+
+/* R1 recovery content stays in flow in either mode, including narrow windows. */
+.write-outcome-guidance { margin:12px 20px;padding:16px;border:1px solid #b58b5a;border-radius:12px;background:#302920;min-width:0;max-height:45vh;overflow:auto;flex:none; }
+.write-outcome-guidance[hidden] { display:none!important; }
+.write-outcome-guidance h3 { margin:0 0 10px;font-size:15px;line-height:1.5; }
+.write-outcome-guidance p { line-height:1.7;overflow-wrap:anywhere; }
+.write-outcome-guidance article { padding:10px 0;border-top:1px solid var(--line); }
+.write-outcome-guidance dl { display:grid;grid-template-columns:minmax(70px,auto) minmax(0,1fr);gap:5px 10px; }
+.write-outcome-guidance dd { margin:0;overflow-wrap:anywhere;font-size:11px; }
+.user-backup-list { display:grid;gap:14px;margin:16px 0; }
+.user-backup-item,.backup-cleanup-preview { min-width:0;max-width:100%;padding:14px;border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere; }
+#user-store-settings .settings-actions { align-items:center;margin:12px 0; }
+#user-store-settings .settings-actions button { white-space:normal;overflow-wrap:anywhere;max-width:100%;min-height:38px; }
+#user-store-settings .center-check { display:flex;align-items:flex-start;gap:8px;line-height:1.7;margin:12px 0; }
+#user-store-settings .center-check input { width:auto;flex:0 0 auto;margin-top:5px; }
+@media(max-width:860px){.write-outcome-guidance { margin:10px 12px;padding:12px; }.write-outcome-guidance dl { grid-template-columns:1fr; }.write-outcome-guidance dd { margin-bottom:8px; }}

@@ -1,0 +1,15 @@
+{
+  "name": "cosmos-memory-local13-r1",
+  "productName": "Cosmos Memory",
+  "version": "0.3.0-local.13-r1",
+  "private": true,
+  "description": "Your memories. Your models. Your control.",
+  "main": "user_main.cjs",
+  "scripts": {
+    "start": "electron .",
+    "test": "node --test tests/imports.test.cjs tests/local_metadata.test.cjs tests/universe_layout.test.cjs tests/universe_webgl.test.cjs tests/natural_commands.test.cjs tests/knowledge_suggestions.test.cjs tests/memory_changes.test.cjs tests/knowledge_pipeline.test.cjs tests/memory_center.test.cjs tests/workbench_pipeline.test.cjs tests/memory_center_controller.test.cjs tests/local_model_adapter.test.cjs tests/agent_pipeline.test.cjs tests/classification_corrections.test.cjs tests/agent_status_ui.test.cjs tests/native_model_providers.test.cjs tests/organizer.test.cjs tests/model_continuous_pipeline.test.cjs tests/client_setup_ui.test.cjs tests/client_connections.test.cjs tests/shared_store_selection.test.cjs tests/local11_model_onboarding.test.cjs tests/universe_labels.test.cjs tests/developer_diagnostics.test.cjs tests/view_modes.test.cjs tests/user_runtime.test.cjs tests/local13_client_health.test.cjs tests/user_store_switch.test.cjs tests/local13r1_recovery_guidance.test.cjs tests/local13r1_snapshot_memory.test.cjs tests/global_busy_races.test.cjs"
+  },
+  "devDependencies": {
+    "electron": "45.0.0"
+  }
+}

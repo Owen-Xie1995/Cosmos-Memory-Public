@@ -1,0 +1,110 @@
+"""A new portable Skill copy follows one managed synthetic store across reset."""
+import hashlib
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import tempfile
+import unittest
+
+ROOT=Path(__file__).resolve().parents[2]
+sys.path.insert(0,str(ROOT/'cosmos-memory/adapters'))
+import memory_store_manager as manager
+from memory_store_lock import store_lease
+
+
+class ManagedDailySkillTests(unittest.TestCase):
+    def test_fresh_skill_processes_recall_only_the_active_reset_or_restored_database(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            base=Path(temporary).resolve();data=base/'synthetic-memory'
+            source=ROOT/'skills/cosmos-memory/scripts/memory.py'
+            env=dict(os.environ);env.pop('COSMOS_MEMORY_HOME',None)
+
+            def call(script,*args,explicit=False,okay=True):
+                argv=[sys.executable,'-I','-S','-B',str(script)]
+                if explicit:argv+=['--data-dir',str(data)]
+                result=subprocess.run(argv+list(args),stdout=subprocess.PIPE,stderr=subprocess.PIPE,
+                                      timeout=35,env=env)
+                if okay:self.assertEqual(result.returncode,0,result.stderr.decode('utf8','replace'))
+                return result
+
+            call(source,'init',explicit=True)
+            database=data/'memory.sqlite3';inode=database.stat().st_ino
+            manager.enable({'database':str(database),'synthetic':True})
+            destination=base/'new-skill-copy/cosmos-memory'
+            installed=subprocess.run([sys.executable,'-I','-S','-B',str(ROOT/'scripts/install_skill.py'),
+                                      '--destination',str(destination),'--data-dir',str(data)],
+                                     capture_output=True,timeout=10,env=env)
+            self.assertEqual(installed.returncode,0,installed.stderr.decode())
+            manifest=json.loads((destination/'install-manifest.json').read_text())
+            self.assertEqual(len(manifest['files']),16)
+            for item in manifest['files']:
+                self.assertEqual(hashlib.sha256((destination/item['path']).read_bytes()).hexdigest(),item['sha256'])
+            script=destination/'scripts/memory.py'
+            binding=destination/'store-binding-v1.json';binding_bytes=binding.read_bytes()
+            self.assertFalse(any(destination.rglob('*.sqlite3')))
+            self.assertEqual(json.loads(call(script,'location').stdout)['database'],str(database))
+
+            def save(title,body,revision):
+                r=call(script,'remember','--project','Managed Synthetic Project','--title',title,
+                       '--content','reset-e2e '+body,'--source','synthetic://managed-skill/'+revision,
+                       '--kind','decision','--tags','topic:release')
+                memory_id=re.search(rb'star-[0-9a-f]{12}',r.stdout).group().decode()
+                call(script,'confirm','--project','Managed Synthetic Project','--id',memory_id)
+                return memory_id
+
+            old=save('Old beacon','The prior policy selected cyan.','r1')
+            new=save('Current beacon','The revised policy selected amber.','r2')
+            call(script,'relate','--project','Managed Synthetic Project','--from',new,'--to',old,'--relation','supersedes')
+            before=call(script,'context','--project','Managed Synthetic Project','--query','reset-e2e',
+                        '--budget','6000','--confirmed-only').stdout
+            self.assertIn(old.encode(),before);self.assertIn(new.encode(),before)
+            self.assertIn(b'synthetic://managed-skill/r1',before)
+            self.assertIn(b'synthetic://managed-skill/r2',before)
+            before_show=json.loads(call(script,'show','--project','Managed Synthetic Project','--id',new).stdout)
+            self.assertEqual([(l['from_id'],l['to_id'],l['relation']) for l in before_show['links']],[(new,old,'supersedes')])
+            with store_lease(database):
+                blocked=call(script,'context','--project','Managed Synthetic Project','--query','reset-e2e',
+                             '--budget','6000',okay=False)
+                self.assertEqual(blocked.returncode,10)
+                self.assertIn(b'STORE_BUSY_OR_RECOVERY_REQUIRED',blocked.stderr)
+                self.assertNotIn(old.encode(),blocked.stdout)
+
+            preview=manager.preview({'database':str(database),'action':'reset'})
+            reset=manager.commit({'database':str(database),'previewId':preview['previewId'],'confirmed':True})
+            self.assertEqual(reset['code'],'STORE_RESET')
+            self.assertEqual(reset['counts']['memories'],0)
+            self.assertEqual(database.stat().st_ino,inode)
+            self.assertEqual(binding.read_bytes(),binding_bytes)
+            empty=call(script,'context','--project','Managed Synthetic Project','--query','reset-e2e',
+                       '--budget','6000','--confirmed-only').stdout
+            empty_data=json.loads(empty)
+            self.assertEqual(empty_data['selected_hits'],[])
+            self.assertNotIn(old.encode(),empty);self.assertNotIn(new.encode(),empty)
+            self.assertNotIn(b'synthetic://managed-skill/r1',empty)
+            fresh=save('Newly rebuilt note','Only this newly rebuilt note is now active.','rebuild-r1')
+            rebuilt=call(script,'context','--project','Managed Synthetic Project','--query','reset-e2e',
+                         '--budget','6000','--confirmed-only').stdout
+            self.assertIn(fresh.encode(),rebuilt)
+            self.assertNotIn(old.encode(),rebuilt);self.assertNotIn(new.encode(),rebuilt)
+
+            preview=manager.preview({'database':str(database),'action':'restore','backupId':reset['backup_id']})
+            restored=manager.commit({'database':str(database),'previewId':preview['previewId'],'confirmed':True})
+            self.assertEqual(restored['code'],'STORE_RESTORED')
+            result=call(script,'context','--project','Managed Synthetic Project','--query','reset-e2e',
+                        '--budget','6000','--confirmed-only').stdout
+            self.assertIn(old.encode(),result);self.assertIn(new.encode(),result)
+            self.assertNotIn(fresh.encode(),result)
+            self.assertIn(b'synthetic://managed-skill/r1',result)
+            self.assertIn(b'synthetic://managed-skill/r2',result)
+            links=json.loads(call(script,'show','--project','Managed Synthetic Project','--id',new).stdout)['links']
+            self.assertEqual([(l['from_id'],l['to_id'],l['relation']) for l in links],[(new,old,'supersedes')])
+            self.assertEqual(database.stat().st_ino,inode)
+            self.assertEqual(binding.read_bytes(),binding_bytes)
+            self.assertFalse(any(restored['permissions'].values()))
+
+
+if __name__=='__main__':
+    unittest.main()

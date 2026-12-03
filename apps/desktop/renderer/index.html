@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>Cosmos Memory · 記憶宇宙</title>
+  <link rel="stylesheet" href="styles.css">
+  <link rel="stylesheet" href="styles_local12.css">
+  <link rel="stylesheet" href="styles_modes.css">
+</head>
+<body data-ui-mode="general" data-general-area="memories">
+  <header class="topbar">
+    <div class="brand"><div><strong>Cosmos Memory</strong><span data-i18n="tagline"></span></div></div>
+    <div class="top-actions"><span id="ui-mode-badge" class="mode-badge">一般模式</span><button id="settings-entry" type="button" class="quiet">設定</button><span class="demo-badge" data-i18n="localBadge"></span><button id="language" class="quiet" aria-label="Switch language">English</button><button id="backup-memory" class="quiet" data-i18n="backupMemory"></button><button id="refresh" class="primary" data-i18n="refresh"></button></div>
+  </header>
+  <div class="safety-ribbon"><span class="ribbon-dot" aria-hidden="true"></span><span data-i18n="safetyRibbon"></span></div>
+  <main class="workspace">
+    <aside class="rail">
+      <div class="section-title"><span class="eyebrow" data-i18n="projectEyebrow"></span><h1 data-i18n="projectName"></h1><p data-i18n="projectIntro"></p></div>
+      <section class="scope-card"><span class="small-label" data-i18n="scope"></span><strong id="scope-label" data-i18n="scopeLabel"></strong><span data-i18n="scopeBoundary"></span></section>
+      <details id="write-panel" class="write-panel">
+        <summary data-i18n="addTitle"></summary><p class="muted" data-i18n="saveMeaning"></p>
+        <div id="revision-preparation" class="revision-preparation" hidden><p id="revision-parent"></p><button id="clear-revision" type="button" data-i18n="clearRevision"></button></div>
+        <form id="add-form">
+          <label for="memory-project" data-i18n="projectLabel"></label><input id="memory-project" maxlength="160" value="cosmos-memory-project" required>
+          <label for="memory-kind" data-i18n="kindLabel"></label><select id="memory-kind"><option value="fact" data-i18n="kindFact"></option><option value="decision" data-i18n="kindDecision"></option><option value="task" data-i18n="kindTask"></option><option value="hypothesis" data-i18n="kindHypothesis"></option></select>
+          <label for="memory-topic" data-i18n="topicLabel"></label><input id="memory-topic" maxlength="54" data-i18n-placeholder="topicPlaceholder">
+          <label class="approval-check"><input id="memory-related" type="checkbox"><span data-i18n="relatedOptIn"></span></label>
+          <label for="memory-title" data-i18n="titleLabel"></label><input id="memory-title" maxlength="160" required>
+          <label for="memory-content" data-i18n="contentLabel"></label><textarea id="memory-content" rows="4" maxlength="20000" required></textarea>
+          <label for="memory-source" data-i18n="sourceLabel"></label><input id="memory-source" maxlength="1000" data-i18n-placeholder="sourcePlaceholder" required>
+          <button id="save-memory" class="primary full" type="submit" data-i18n="previewDraft"></button>
+        </form>
+      </details>
+      <details id="import-panel" class="import-panel">
+        <summary data-i18n="importHeading"></summary><p class="muted" data-i18n="importMeaning"></p>
+        <label for="import-project" data-i18n="importProject"></label><input id="import-project" maxlength="160" value=""><p class="muted" data-i18n="importFormats"></p>
+        <button id="import-files" type="button" class="quiet full" data-i18n="importFiles"></button>
+        <button id="import-existing" type="button" class="quiet full" data-i18n="importExisting"></button>
+        <p class="muted" data-i18n="existingMeaning"></p>
+        <section class="automatic-import"><h3 data-i18n="autoHeading"></h3><p class="muted" data-i18n="autoMeaning"></p>
+          <button id="auto-pick" type="button" class="quiet full" data-i18n="autoPick"></button>
+          <p id="auto-folder" class="folder-label"></p>
+          <button id="auto-enable" type="button" class="primary full" disabled data-i18n="autoEnable"></button>
+          <button id="auto-disable" type="button" class="quiet full" disabled data-i18n="autoDisable"></button>
+          <button id="auto-refresh" type="button" class="quiet full" data-i18n="autoRefresh"></button>
+          <p id="auto-status" class="muted" role="status"></p>
+        </section>
+      </details>
+      <details id="draft-management" class="draft-management" hidden>
+        <summary><span data-i18n="draftsHeading"></span> <span id="draft-count" class="count">0</span></summary><p class="muted" data-i18n="draftsScope"></p>
+        <div id="draft-list" class="memory-list"></div><p id="draft-empty" class="muted" data-i18n="draftsEmpty"></p>
+        <article id="draft-card" class="draft-card" hidden><span class="small-label" data-i18n="selectedDraft"></span><strong id="draft-title"></strong><code id="draft-id"></code><p id="draft-content" class="draft-content"></p>
+          <dl class="metadata"><dt data-i18n="sourceLabel"></dt><dd id="draft-source"></dd><dt data-i18n="rowVersion"></dt><dd id="draft-version"></dd><dt data-i18n="createdAt"></dt><dd id="draft-created"></dd><dt data-i18n="updatedAt"></dt><dd id="draft-updated"></dd></dl>
+          <p data-i18n="draftBoundary"></p><button id="confirm-draft" class="primary full" data-i18n="previewConfirm"></button>
+        </article>
+      </details>
+      <section class="memory-list-section"><div class="list-heading"><h2 data-i18n="visibleMemories"></h2><span id="node-count" class="count">0</span></div><div id="memory-list" class="memory-list"></div><p id="list-empty" class="muted"></p></section>
+    </aside>
+    <section class="explorer" aria-label="Memory explorer">
+      <div class="explorer-toolbar"><nav id="general-nav" aria-label="主要功能"><button type="button" data-area="memories">我的記憶</button><button type="button" data-area="connect">連接 AI</button><button type="button" data-area="organize">整理記憶</button><button type="button" data-area="universe">3D 記憶宇宙</button><button type="button" data-area="settings">設定</button></nav><div class="tabs" role="tablist"><button id="tab-manage" data-view="manage" role="tab" aria-selected="false" data-i18n="manageTab"></button><button id="tab-work" data-view="work" role="tab" aria-selected="false" data-i18n="workTab"></button><button id="tab-universe" role="tab" aria-selected="true" data-view="universe" data-i18n="universeTab"></button><button id="tab-timeline" role="tab" aria-selected="false" data-view="timeline" data-i18n="timelineTab"></button><button id="tab-context" role="tab" aria-selected="false" data-view="context" data-i18n="contextTab"></button></div><label class="search-box"><span aria-hidden="true">⌕</span><input id="search" type="search" autocomplete="off" data-i18n-placeholder="searchPlaceholder"></label></div>
+      <p id="read-warning" class="read-warning" hidden></p><section id="write-outcome-guidance" class="write-outcome-guidance" role="status" aria-live="polite" hidden></section><div class="shared-status"><strong data-i18n="sharedMemory"></strong><span id="refresh-state"></span><span id="last-refresh"></span></div><label class="project-filter-label"><span data-i18n="projectFilter"></span><select id="project-filter"><option value="">全部專案</option></select></label><p class="search-scope" data-i18n="searchScope"></p><details class="universe-options"><summary data-i18n="universeOptions"></summary><div class="memory-filters"><label><span data-i18n="filterKind"></span><select id="kind-filter"><option value="" data-i18n="allKinds"></option><option value="fact" data-i18n="kindFact"></option><option value="decision" data-i18n="kindDecision"></option><option value="task" data-i18n="kindTask"></option><option value="hypothesis" data-i18n="kindHypothesis"></option></select></label><label><span data-i18n="filterStatus"></span><select id="status-filter"><option value="" data-i18n="allStates"></option><option value="draft" data-i18n="draftLabel"></option><option value="confirmed" data-i18n="confirmedLabel"></option></select></label><label><span data-i18n="qualityLabel"></span><select id="quality-mode"><option value="balanced" data-i18n="qualityBalanced"></option><option value="low" data-i18n="qualityLow"></option></select></label></div>
+<div class="classification-explorer memory-filters"><label><span data-i18n="groupClassification"></span><select id="classification-group"><option value="domain" data-i18n="groupDomain"></option><option value="topic" selected data-i18n="groupTopic"></option><option value="subtopic" data-i18n="groupSubtopic"></option></select></label><label><span data-i18n="filterClassification"></span><select id="classification-filter"><option value="" data-i18n="allClassifications"></option></select></label></div><div class="growth-player"><button id="play-growth" type="button" data-i18n="playGrowth"></button><input id="growth-position" type="range" min="0" max="100" value="100" aria-label="Memory growth position"><span id="growth-time"></span><button id="show-present" type="button" data-i18n="showPresent"></button></div>
+
+</details>
+      <div id="memories-view" class="view general-memories-view" hidden><header class="general-view-heading"><span class="eyebrow">COSMOS MEMORY</span><h2 id="memories-heading">我的記憶</h2><p id="general-memory-count" class="muted"></p><div class="settings-actions"><button id="general-add-memory" type="button" class="primary">新增記憶</button><button id="general-import-memory" type="button">匯入來源</button></div></header><div id="general-memory-grid" class="general-memory-grid"></div></div>
+      <div id="settings-view" class="view settings-view" hidden>
+        <header class="general-view-heading"><h2 id="settings-heading">設定</h2><p id="settings-subtitle">同一份記憶，適合你的操作方式。</p></header>
+        <section class="settings-card"><label for="ui-mode-select" id="ui-mode-label">使用介面</label><select id="ui-mode-select"><option id="mode-general-option" value="general">一般模式</option><option id="mode-developer-option" value="developer">開發者模式</option></select><p id="ui-mode-hint" class="muted"></p><p id="settings-store-summary"></p></section>
+        <section class="settings-card"><h3 id="settings-privacy-heading">你的資料，由你掌握</h3><p id="settings-privacy-copy"></p><div class="settings-actions"><button id="settings-connect" type="button" data-area="connect">選擇記憶庫與連接 AI</button><button id="settings-organize" type="button" data-area="organize">整理來源與記憶</button></div></section>
+        <section id="developer-diagnostics" class="developer-only settings-card"><h2 id="developer-heading">開發者工具</h2><p id="developer-boundary" class="notice"></p><button id="diagnostics-refresh" type="button">讀取目前診斷</button><p id="developer-status" role="status"></p>
+          <details open><summary id="diagnostic-core-label">Core／SQLite Snapshot</summary><pre id="developer-snapshot"></pre></details>
+          <details><summary id="diagnostic-runtime-label">Runtime／SQLite／持久 Log</summary><pre id="developer-runtime">尚未讀取</pre></details>
+          <details><summary id="diagnostic-provider-label">MCP／Skill／Provider／Pipeline 診斷</summary><pre id="developer-providers">尚未讀取</pre></details>
+          <details><summary id="diagnostic-ledger-label">來源、版本與分類帳本</summary><pre id="developer-ledger"></pre></details>
+          <section class="developer-connection"><h3 id="connection-config-heading">目前專案的 MCP 連接設定</h3><textarea id="connection-config-text" rows="8" readonly aria-label="MCP connection configuration"></textarea><button id="copy-connection-config" type="button" disabled>複製連接設定</button></section>
+          <details><summary id="diagnostic-trace-label">此頁工作階段 Trace</summary><pre id="developer-trace"></pre></details>
+          <details><summary id="synthetic-test-heading">合成資料測試入口</summary><p id="synthetic-test-copy"></p><pre>npm --prefix apps/desktop test
+python3 -m unittest discover -s cosmos-memory/tests -p test_local12_shared_flow.py
+python3 scripts/prepare_gui_test_runtime.py --help</pre></details>
+        </section>
+      </div>
+      <div id="universe-view" class="view universe-view"><div class="universe-heading"><span class="eyebrow" data-i18n="liveSource"></span><h2 data-i18n="universeHeading"></h2><p data-i18n="layoutMeaning"></p><p class="status-legend" data-i18n="statusLegend"></p><p id="renderer-status" class="renderer-status" role="status"></p></div><div class="universe-scene"><canvas id="universe-gpu" aria-hidden="true"></canvas><canvas id="universe" tabindex="0" role="img"></canvas><div id="universe-empty" class="universe-empty"><h3 data-i18n="emptyHeading"></h3><p data-i18n="emptyIntro"></p></div><p id="universe-search-empty" class="search-empty" role="status" hidden data-i18n="searchEmpty"></p></div><div class="canvas-controls"><button id="zoom-in" aria-label="Zoom in">+</button><button id="zoom-out" aria-label="Zoom out">−</button><button id="clear-version-chain" data-i18n="allNetwork" hidden></button><button id="reset-camera" data-i18n="resetCamera"></button><label class="renderer-mode"><span data-i18n="rendererMode"></span><select id="render-mode"><option value="auto" data-i18n="rendererAuto"></option><option value="webgl" data-i18n="rendererWebGL"></option><option value="canvas" data-i18n="rendererCanvas"></option></select></label><label class="motion"><input id="reduce-motion" type="checkbox" checked><span data-i18n="reduceMotion"></span></label></div><p class="canvas-hint" data-i18n="canvasHint"></p></div>
+      <div id="work-view" class="view work-view" hidden><section class="command-panel"><span class="eyebrow" data-i18n="commandEyebrow"></span><h2 data-i18n="commandHeading"></h2><p data-i18n="commandMeaning"></p><div class="command-entry"><input id="memory-command" type="text" maxlength="600" autocomplete="off" data-i18n-placeholder="commandPlaceholder"><button id="command-run" type="button" class="primary" data-i18n="commandRun"></button></div><p id="command-examples" class="command-examples" data-i18n="commandExamples"></p><div id="command-result" class="command-result" role="status" aria-live="polite" hidden></div></section><div id="workbench"></div></div>
+      <div id="manage-view" class="view memory-center-view" hidden><div id="management-journey"></div><div id="client-setup"></div><div id="memory-organizer"></div><div id="memory-center"></div></div>
+      <div id="timeline-view" class="view timeline-view" hidden><div class="view-heading"><span class="eyebrow" data-i18n="sameSnapshot"></span><h2 data-i18n="timelineHeading"></h2><p data-i18n="timelineMeaning"></p></div><div id="timeline-list"></div></div>
+      <div id="context-view" class="view context-view" hidden><div class="view-heading"><span class="eyebrow" data-i18n="sameSnapshot"></span><h2 data-i18n="contextHeading"></h2><p data-i18n="contextMeaning"></p></div><div class="context-facts"><span id="context-budget"></span><span id="context-completeness"></span><span id="context-evidence"></span></div><p id="context-note" class="notice" data-i18n="contextSafety"></p><details><summary data-i18n="inspectContext"></summary><pre id="context-text"></pre></details></div>
+      <footer class="snapshot-footer"><div><span class="small-label" data-i18n="snapshot"></span><code id="snapshot-id">—</code></div><div><span class="small-label" data-i18n="reader"></span><span id="reader-status">—</span></div></footer>
+    </section>
+    <aside class="inspector">
+      <div id="selection-empty" class="selection-empty"><span class="eyebrow" data-i18n="inspectorEyebrow"></span><h2 data-i18n="selectHeading"></h2><p data-i18n="selectIntro"></p></div>
+      <article id="selection-detail" hidden><span class="eyebrow" data-i18n="selectedMemory"></span><h2 id="detail-title"></h2><div class="detail-status"><span id="detail-status"></span><span class="unassessed" data-i18n="unassessed"></span></div><p id="legacy-marker" class="legacy-marker" hidden data-i18n="legacyMarker"></p><p id="detail-content" class="detail-content"></p>
+        <div class="detail-actions"><button id="focus-selected" type="button" data-i18n="focusStar"></button><button id="show-version-chain" type="button" data-i18n="showVersionChain"></button><button id="save-revision" type="button" data-i18n="saveRevision"></button></div>
+        <button id="detail-confirm" class="primary full" type="button" hidden data-i18n="previewConfirm"></button><p class="muted" data-i18n="revisionMeaning"></p>
+        <dl class="metadata"><dt data-i18n="memoryId"></dt><dd id="detail-id"></dd><dt data-i18n="sourceLabel"></dt><dd id="detail-source"></dd><dt data-i18n="projectLabel"></dt><dd id="detail-project"></dd></dl><details class="detail-advanced"><summary data-i18n="sourceDetails"></summary><dl class="metadata"><dt data-i18n="privacy"></dt><dd id="detail-privacy"></dd><dt data-i18n="rowVersion"></dt><dd id="detail-version"></dd><dt data-i18n="createdAt"></dt><dd id="detail-created"></dd><dt data-i18n="updatedAt"></dt><dd id="detail-updated"></dd></dl></details>
+        <section class="relations"><h3 data-i18n="relationsTitle"></h3><p class="muted" data-i18n="relationsMeaning"></p><div id="detail-relations"></div></section>
+        <details id="classification-panel"><summary data-i18n="classificationHeading"></summary><p class="muted" data-i18n="classificationMeaning"></p><label for="classification-project" data-i18n="projectLabel"></label><input id="classification-project" maxlength="160"><label for="classification-kind" data-i18n="kindLabel"></label><select id="classification-kind"><option value="fact" data-i18n="kindFact"></option><option value="decision" data-i18n="kindDecision"></option><option value="task" data-i18n="kindTask"></option><option value="hypothesis" data-i18n="kindHypothesis"></option></select><label for="classification-topics" data-i18n="classificationTopics"></label><input id="classification-topics" maxlength="900"><button id="suggest-classification" type="button" class="quiet full" data-i18n="suggestClassification"></button><button id="save-classification" type="button" class="quiet full" data-i18n="classificationPreview"></button></details>
+        <button id="delete-memory" type="button" class="danger full" data-i18n="deleteMemory"></button>
+      </article>
+      <section class="relation-editor"><h3 data-i18n="relateTitle"></h3><p data-i18n="relateMeaning"></p><label for="relation-kind" data-i18n="relationKind"></label><select id="relation-kind"><option value="supersedes" data-i18n="linkSupersedes"></option><option value="supports" data-i18n="linkSupports"></option><option value="contradicts" data-i18n="linkContradicts"></option><option value="related" data-i18n="linkRelated"></option><option value="depends_on" data-i18n="linkDepends"></option></select><label for="relation-from" data-i18n="newDecision"></label><select id="relation-from"></select><label for="relation-to" data-i18n="oldDecision"></label><select id="relation-to"></select><p id="revision-relation-note" class="revision-note" hidden></p><button id="relate" class="quiet full" data-i18n="previewRelation"></button></section>
+      <details class="limitations"><summary data-i18n="capabilityBoundary"></summary><p data-i18n="capabilityText"></p><ul><li data-i18n="coreCapability"></li><li data-i18n="skillCapability"></li><li data-i18n="modelCapability"></li></ul><p data-i18n="permissionsOff"></p><div id="permission-flags"></div></details>
+    </aside>
+  </main>
+  <div class="bottom-status" role="status" aria-live="polite"><span id="status-light" class="status-light"></span><span id="status-text"></span><span id="status-code"></span></div>
+  <dialog id="approval-dialog"><div class="dialog-heading"><span class="eyebrow" data-i18n="reviewOperation"></span><h2 id="approval-title"></h2></div><p data-i18n="approvalBoundary"></p><dl id="approval-summary" class="approval-summary"></dl><p id="approval-note" class="notice"></p><label class="approval-check"><input id="approval-check" type="checkbox"><span data-i18n="approvalCheck"></span></label><div class="dialog-actions"><button id="cancel-operation" class="quiet" data-i18n="cancel"></button><button id="approve-operation" class="primary" disabled data-i18n="executeOperation"></button></div></dialog>
+  <script type="module" src="app.js"></script>
+</body>
+</html>

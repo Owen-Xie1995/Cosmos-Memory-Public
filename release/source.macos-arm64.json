@@ -1,0 +1,335 @@
+{
+  "core_revision": "local.13-r1",
+  "files": {
+    "apps/desktop/agent_tasks.cjs": {
+      "scope": "desktop",
+      "sha256": "73383d792f4a7712d05de2d87b0486244e9d48c239b4433f5af62169b7885041"
+    },
+    "apps/desktop/bridge.cjs": {
+      "scope": "desktop",
+      "sha256": "7531e8387690f4e2e425e7f31d8dd54a95fe1d5cf03f7ed8795bf64e38d3bce3"
+    },
+    "apps/desktop/classification_corrections.cjs": {
+      "scope": "desktop",
+      "sha256": "3cd2a5b1bbf13bff70621c4a96ed1859eae80fc1aa96725e98854e0ac9c46299"
+    },
+    "apps/desktop/client_connections.cjs": {
+      "scope": "desktop",
+      "sha256": "12c56ad1c69827612e47eda3b62a0778f9dcd00e4de6eb4c35dc77cc040c60f4"
+    },
+    "apps/desktop/developer_diagnostics.cjs": {
+      "scope": "desktop",
+      "sha256": "a1f3614b6b1bbbf0f921b1ecfc5c43e499f8863c035cb21d4ccd4f2ee40e0af8"
+    },
+    "apps/desktop/import_manager.cjs": {
+      "scope": "desktop",
+      "sha256": "109efe7328e805e1a0f2e4a084b37b3021412a517ae2ee90197f0c48a0f282f0"
+    },
+    "apps/desktop/knowledge_pipeline.cjs": {
+      "scope": "desktop",
+      "sha256": "0c42b79653d38d9441f1d90ab259294de849295aa3e463bd3c953290466e93a7"
+    },
+    "apps/desktop/local_model_adapter.cjs": {
+      "scope": "desktop",
+      "sha256": "23dc08d040abfdfe6cc6c74e61da10caaf2b6d5396782a971452e7dfa46e9e17"
+    },
+    "apps/desktop/local_model_inventory.cjs": {
+      "scope": "desktop",
+      "sha256": "c09891ca9740f197ad77c2d025f36e1c3228c131b1e2bfd6cc6ae23cba5c8604"
+    },
+    "apps/desktop/main.cjs": {
+      "scope": "desktop",
+      "sha256": "0f3a56dc6dcebbcb3d6eb7c422387427d74abd64789157727e58a59f9b55cdbc"
+    },
+    "apps/desktop/memory_center_controller.cjs": {
+      "scope": "desktop",
+      "sha256": "61a80925c058c4c5a2459c949110097fb62ab49425e6568402042369176d5dc1"
+    },
+    "apps/desktop/memory_changes.cjs": {
+      "scope": "desktop",
+      "sha256": "f093952cf3c903364c9a503066f4e77dafd4791869e4b89def4acbd20795e611"
+    },
+    "apps/desktop/native_model_providers.cjs": {
+      "scope": "desktop",
+      "sha256": "b28c2a9bd0d1c735726fb6379312ce7fcafb6b434fe3500e0041b64e0d31ecdc"
+    },
+    "apps/desktop/onboarding_preload.cjs": {
+      "scope": "desktop",
+      "sha256": "52df6437a5e709cc911f6f8046e609bc938694f0aad543d7033e5815c47b21f4"
+    },
+    "apps/desktop/organizer.cjs": {
+      "scope": "desktop",
+      "sha256": "e68fd14c4c8fd5c6a39767d087176a98fa4108a5844c63e4ab5c0a30c961785f"
+    },
+    "apps/desktop/package.json": {
+      "scope": "desktop",
+      "sha256": "1ff29b93b47323d6ef84bfb30b4cf1efd80b2af91ca863037b06aff26e7d1213"
+    },
+    "apps/desktop/preload.cjs": {
+      "scope": "desktop",
+      "sha256": "1dd56f4dfdae3c6c39dd0accc4b3865e3ec1fe9d535b692c28bc66cb2099c0b2"
+    },
+    "apps/desktop/renderer/app.js": {
+      "scope": "desktop",
+      "sha256": "f677f31cb51fbffa16a0aa6261c148a0933d79bcf733d7325fa458f0f38fe579"
+    },
+    "apps/desktop/renderer/client_setup.js": {
+      "scope": "desktop",
+      "sha256": "e9bc672eaea37179a02c5dec5d9dc3bf0745fb43a12b8a38521738188112cb3e"
+    },
+    "apps/desktop/renderer/index.html": {
+      "scope": "desktop",
+      "sha256": "440ff8b079f04e38070e7047f449e712b9f62f7072a698db4c4152895b545c30"
+    },
+    "apps/desktop/renderer/knowledge_suggestions.js": {
+      "scope": "desktop",
+      "sha256": "70a95b240ab4e784db679d00bd5f65fa3597db696a6681bd92739197c642715c"
+    },
+    "apps/desktop/renderer/manage_journey.js": {
+      "scope": "desktop",
+      "sha256": "059a4254f838dc3a459017c6a6abe056ddc57d5f47874c34a1e66562cad49739"
+    },
+    "apps/desktop/renderer/memory_center.js": {
+      "scope": "desktop",
+      "sha256": "c902484a1d159a9dbec2f5888f24d4509577c7056abf872421fe0174abf84b22"
+    },
+    "apps/desktop/renderer/natural_commands.js": {
+      "scope": "desktop",
+      "sha256": "ba3c589b1550898d2cce0c674603d14785e32160dd13110afd42756d3d6ffb96"
+    },
+    "apps/desktop/renderer/onboarding.css": {
+      "scope": "desktop",
+      "sha256": "bde2439604b457b0a98c9c22361bd80c6fdd3bfdaac07a187a390142c3d83a05"
+    },
+    "apps/desktop/renderer/onboarding.html": {
+      "scope": "desktop",
+      "sha256": "f6a8c725bb1ef3064ea5d3207b459fdb604e5122da5b3e8fb2f586130a298833"
+    },
+    "apps/desktop/renderer/onboarding.js": {
+      "scope": "desktop",
+      "sha256": "fba172652f7594dc3715176e74512b0ed441b4cf716e337930a9c01a8bb0d85f"
+    },
+    "apps/desktop/renderer/organizer.js": {
+      "scope": "desktop",
+      "sha256": "15b4ba7cd8e6321777c71577fd5a30d57f231a2e571b59a4cabcec2b2088cf08"
+    },
+    "apps/desktop/renderer/recovery_guidance.js": {
+      "scope": "desktop",
+      "sha256": "d9e371d072370d5bc8a61200043370544dd78669145f1f515f2ab26b719f1f78"
+    },
+    "apps/desktop/renderer/styles.css": {
+      "scope": "desktop",
+      "sha256": "86859ce26f0d347dc7da6595fe3c3455f01f8a5788ef0f47a09d5c2b783c624c"
+    },
+    "apps/desktop/renderer/styles_local12.css": {
+      "scope": "desktop",
+      "sha256": "3f2bbde66b7118253f860f982b4f29f0d355692857d5cecc95b459dac353edfb"
+    },
+    "apps/desktop/renderer/styles_modes.css": {
+      "scope": "desktop",
+      "sha256": "268ab38fdae48df02b4f8681a87d0e61ae558e881638dbafab06602ff322621b"
+    },
+    "apps/desktop/renderer/universe.js": {
+      "scope": "desktop",
+      "sha256": "afa3caf528cf1337cd5f659dd25b2b9d5e875ec88ed48364dbf912c48c1eda38"
+    },
+    "apps/desktop/renderer/universe_labels.js": {
+      "scope": "desktop",
+      "sha256": "13ca329c83777d709f5fe6f3871001141c5c702c326e7cea4f53345c04afc2a4"
+    },
+    "apps/desktop/renderer/universe_webgl.js": {
+      "scope": "desktop",
+      "sha256": "7d21afefef90c90f8da043d8cf2b3ac9ca3ea3ef14300d5c73742a596637c2c4"
+    },
+    "apps/desktop/renderer/user_settings.js": {
+      "scope": "desktop",
+      "sha256": "5f564d6acf233c69445d3c9df5b371bb5297ae185ffc15a03f0db9cc88ab4256"
+    },
+    "apps/desktop/renderer/view_modes.js": {
+      "scope": "desktop",
+      "sha256": "011f8b6c1d3b43387522800c6cd3c57036282720c50cc3f3129c60b472b7b08d"
+    },
+    "apps/desktop/renderer/workbench.js": {
+      "scope": "desktop",
+      "sha256": "ad6c5744d5490009346f0360e2222cfaf804f9e5da68ce454ead9dcf58f482c9"
+    },
+    "apps/desktop/runtime_locations_d1.cjs": {
+      "scope": "desktop",
+      "sha256": "ee6026d983fb1da0ab65508559f8947a017f2134879a6e1383104287b4247d55"
+    },
+    "apps/desktop/shared_store_selection.cjs": {
+      "scope": "desktop",
+      "sha256": "4d7b7d8c1729ff63ef8c0a1d2b861267386e87fafb31b4ca3c7ea5eae0b66b25"
+    },
+    "apps/desktop/user_main.cjs": {
+      "scope": "desktop",
+      "sha256": "1e17d8346ec9984e2e663f82c7f269ef1631d94cb7a0e485d106500f939c5533"
+    },
+    "apps/desktop/user_outcome_inspection.cjs": {
+      "scope": "desktop",
+      "sha256": "4d06376dbc1348467cad99769f27e1d4a50c23399b33206f6b8697f4fca6953b"
+    },
+    "apps/desktop/user_runtime.cjs": {
+      "scope": "desktop",
+      "sha256": "18d3eeea6713505e225fea75fcd8b567e1784394b0e56431d82001ca9880ee55"
+    },
+    "cosmos-memory/adapters/agent_memory.py": {
+      "scope": "core",
+      "sha256": "8f5839abef0811f2fd63f8863e8a96f619e3105a8b935dfc905e97e85b82c640"
+    },
+    "cosmos-memory/adapters/agent_memory_runtime.py": {
+      "scope": "core",
+      "sha256": "0f14fca9886b2d5e74c71cadc7fd468b6411ee1dd8ac3954e157eb2c3d0044a2"
+    },
+    "cosmos-memory/adapters/client_config_format.py": {
+      "scope": "core",
+      "sha256": "aa58810a934d6ebeb98aa0e81c1ab10c1600a3af581498f1d948c4a17e959fe4"
+    },
+    "cosmos-memory/adapters/local_import_reader.py": {
+      "scope": "core",
+      "sha256": "eedf57a84ddccc3da37e68fe89ed05465159371423e68b21e6e09a84b7cffc24"
+    },
+    "cosmos-memory/adapters/local_memory.py": {
+      "scope": "core",
+      "sha256": "7058ccf8beed8dc1b82f76bdd0a0681e37a3892957f80c911970b3c59bcec2c6"
+    },
+    "cosmos-memory/adapters/mcp_runtime.py": {
+      "scope": "core",
+      "sha256": "15e302abbf06374132b80a8136d65a4a63c084e9bc81345db2ad4c7e23c607b1"
+    },
+    "cosmos-memory/adapters/mcp_server.py": {
+      "scope": "core",
+      "sha256": "f72a4b81081bd72cdac3cb4e50a7b1981e913d50f04ae385c382599bed292882"
+    },
+    "cosmos-memory/adapters/memory_store_lock.py": {
+      "scope": "core",
+      "sha256": "85cf60040ec20bde329c54611674d7dc832f4657d16bedd13aa5fef97b635a89"
+    },
+    "cosmos-memory/adapters/memory_store_manager.py": {
+      "scope": "core",
+      "sha256": "303584b2cd148ba6dbda6b92a96c6b5ef75a84849f78a0cb43634568bc9abc0c"
+    },
+    "cosmos-memory/adapters/skill_memory_bridge.py": {
+      "scope": "core",
+      "sha256": "226d03c0ecaf56dc9c60412f08f4f913e9ea7a781558223f6a5dd13c6f954265"
+    },
+    "cosmos-memory/adapters/store_health.py": {
+      "scope": "core",
+      "sha256": "c14b735a04b3f4250d035d2db8ac55ae3772df691adf97d08546833245069bfd"
+    },
+    "cosmos-memory/adapters/user_management_adapter.py": {
+      "scope": "core",
+      "sha256": "3eab715de41fec088bef89f37dfdfa184f532eb3ad017af3acfba8d35f20529d"
+    },
+    "cosmos-memory/adapters/user_store_adapter.py": {
+      "scope": "core",
+      "sha256": "eb6709b34e2c7c2533b9aa213af913f4f4222627f23d17694e3050797dd89fbb"
+    },
+    "cosmos-memory/adapters/user_store_health.py": {
+      "scope": "core",
+      "sha256": "273d4bb86c89b6c443eb94c2a514d7558c12f6775f84cdb9faadf78f13b886c5"
+    },
+    "cosmos-memory/assets/cosmos3d.html": {
+      "scope": "core",
+      "sha256": "20dd1468db80cf3769dcfd8aae2c2a3de04df3e02afad99e7d42873406122cdd"
+    },
+    "cosmos-memory/scripts/classification_store.py": {
+      "scope": "core",
+      "sha256": "aed1a25d1379cead1318e2fc94c3342ccc76912e8334cecfb84f4540eecce685"
+    },
+    "cosmos-memory/scripts/context_builder.py": {
+      "scope": "core",
+      "sha256": "959492f452787bf3540bfb23e232cfd303a2e715471f254bd2720d162881ff89"
+    },
+    "cosmos-memory/scripts/cosmos.py": {
+      "scope": "core",
+      "sha256": "5ed4f32737a3c63b2826909d9d0191cc2bc484c69e898199b95ea200d183c3e8"
+    },
+    "cosmos-memory/scripts/embeddings.py": {
+      "scope": "core",
+      "sha256": "1e048f05c2309508a0978d15a1c9efef181098d77f908622784febb60f154418"
+    },
+    "cosmos-memory/scripts/evidence.py": {
+      "scope": "core",
+      "sha256": "78d88fce9a69c2d993dd9890f1f155d588858ff214af0aeea07c975d802ab11d"
+    },
+    "cosmos-memory/scripts/evidence_adapter.py": {
+      "scope": "core",
+      "sha256": "a65a8a195411147ee3a0fda1016375974b1010d1d194c2ed263c71165388940f"
+    },
+    "cosmos-memory/scripts/evidence_context.py": {
+      "scope": "core",
+      "sha256": "aaa169910d6373b8917d8a6e1677747709eb9d8a7311255645fd9017c67291b5"
+    },
+    "cosmos-memory/scripts/evidence_context_builder.py": {
+      "scope": "core",
+      "sha256": "fb096695da17eac1367d0c01f42d9f54a5fdc6c7293aafa8948b337b47888213"
+    },
+    "cosmos-memory/scripts/product_recall.py": {
+      "scope": "core",
+      "sha256": "42353f95d679716be36993f4dd13154bb14370ab33ac4659361c0013835b7f72"
+    },
+    "cosmos-memory/scripts/recall_snapshot.py": {
+      "scope": "core",
+      "sha256": "053f8a2daef3400d5acaa6083d899a5e4530625e1b4d7232cad277b9cd388475"
+    },
+    "cosmos-memory/scripts/recall_terms_r1.json": {
+      "scope": "core",
+      "sha256": "375197fc93172ec9388a95ff79f4c0f1bdd5934e42d214e33bcb9a03bc6da9da"
+    },
+    "cosmos-memory/scripts/reliable_recall_r1.py": {
+      "scope": "core",
+      "sha256": "ccd4280dfed5b93a10cf2d97621b8fffcbe3f0063cf162ccf7ee05eb73c9fbff"
+    },
+    "cosmos-memory/scripts/retrieval.py": {
+      "scope": "core",
+      "sha256": "ed775e3cb4f08efd88d8a843649b841bfd1a780929606b2dc1c5893080b998a7"
+    },
+    "cosmos-memory/scripts/review_policy.py": {
+      "scope": "core",
+      "sha256": "998f68e9fc810133faff74ba1559bd668df1f1f60350da7e8ca0a7cad3384b2d"
+    },
+    "cosmos-memory/scripts/user_backup_inventory.py": {
+      "scope": "core",
+      "sha256": "2c1ad8d9cba200cebcebba2ebaf89bc4c3909f1d55a03638edf4c1567ef9e0f4"
+    },
+    "cosmos-memory/scripts/user_recovery.py": {
+      "scope": "core",
+      "sha256": "fe1374582cddeb5ebabb3f95012dc53eff5d7793400649fdc63c146d72d9ddf8"
+    },
+    "cosmos-memory/scripts/user_store.py": {
+      "scope": "core",
+      "sha256": "1e62e3389732caa5eba087e77ca4b18eab72e1ab135c76f8c89c5258d7a928b1"
+    },
+    "cosmos-memory/scripts/vector_index.py": {
+      "scope": "core",
+      "sha256": "1d7e84cb3b00a9ac9f94143ebfd1167e1ddc52d749ed901df8534c8946552812"
+    },
+    "release/allowlist.local13r1.json": {
+      "scope": "policy",
+      "sha256": "e85d0d6f6bf9db5861469923a53660307c3fdd7609103f07a3ca1f86d47f88aa"
+    },
+    "scripts/install_runtime_skill.py": {
+      "scope": "installer",
+      "sha256": "596f20ff7cff849c54a5de448ea49865606492cc92cae7366074375d9d827e92"
+    },
+    "scripts/install_skill.py": {
+      "scope": "installer",
+      "sha256": "58baa19d052008e3e9827a5833a502ad7b1fcdd64a53091c3a4735f390c5e9a0"
+    },
+    "skills/cosmos-memory/SKILL.md": {
+      "scope": "core",
+      "sha256": "221354d80fb5b1f2bf3b7822efec5346592e516e80ecd4cd6d77b1fdc52f66ee"
+    },
+    "skills/cosmos-memory/scripts/memory.py": {
+      "change": "P4 isolated CLI child launch for relocatable Python",
+      "scope": "core",
+      "sha256": "1caf4bf8565c3f48fa5ec31b7cf0c85270b92f490b28dcd14544773f799eeb6d"
+    },
+    "skills/cosmos-memory/scripts/memory_runtime.py": {
+      "scope": "core",
+      "sha256": "2edb6dc1435e7ca60ddda4aa7340db77e8830d67bbd480d400ac4fe2c47ab8b5"
+    }
+  },
+  "format": "cosmos-source-lock-v1"
+}

@@ -1,0 +1,8 @@
+#!/bin/sh
+set -eu
+root=$(CDPATH='' cd -P -- "$(dirname -- "$0")" && pwd)
+resources="$root/payload/Cosmos Memory P4.app/Contents/Resources"
+if [ ! -x "$resources/python-runtime/bin/python3.12" ]; then
+    resources="$root/payload"
+fi
+exec "$resources/python-runtime/bin/python3.12" -I -S -B "$root/manage.py" "$@"

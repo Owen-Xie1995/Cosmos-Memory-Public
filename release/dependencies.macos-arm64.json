@@ -1,0 +1,20 @@
+{
+  "electron": {
+    "bytes": 120706020,
+    "filename": "electron-v45.0.0-darwin-arm64.zip",
+    "provenance": "https://api.github.com/repos/electron/electron/releases/tags/v45.0.0",
+    "sha256": "896c3a50b148e89a158dca08a6996a022ddf39b23aac871e107f5b4087f8caa9",
+    "url": "https://github.com/electron/electron/releases/download/v45.0.0/electron-v45.0.0-darwin-arm64.zip",
+    "version": "45.0.0"
+  },
+  "format": "cosmos-p4-macos-arm64-dependencies-v1",
+  "python": {
+    "bytes": 45647368,
+    "developer_id_team": "BMM5U3QVKW",
+    "filename": "python-3.12.9-macos11.pkg",
+    "provenance": "https://www.python.org/ftp/python/3.12.9/python-3.12.9-macos11.pkg.sigstore",
+    "sha256": "cca03f4d7ed77e93074d64936435d56d1f329870240cdb1ef0fd8e37cdaae8a0",
+    "url": "https://www.python.org/ftp/python/3.12.9/python-3.12.9-macos11.pkg",
+    "version": "3.12.9"
+  }
+}
