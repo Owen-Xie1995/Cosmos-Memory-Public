@@ -129,6 +129,12 @@ cosmos-memory/tests/test_user_recovery.py
 cosmos-memory/tests/test_user_store.py
 docs/P2_MACOS_CANDIDATES.md
 docs/demo/QUICK_DEMO.md
+docs/demo/local12-r2/README.md
+docs/demo/local12-r2/developer.png
+docs/demo/local12-r2/overview.png
+docs/demo/local12-r2/provenance.json
+docs/demo/local12-r2/universe.png
+docs/demo/local12-r2/walkthrough.gif
 docs/developer/MACOS_ARM64_BUILD.md
 docs/user/INSTALL_MACOS_ARM64.md
 docs/user/INSTALL_SKILL_FROM_SOURCE.md

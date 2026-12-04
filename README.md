@@ -16,6 +16,14 @@ Cosmos Memory 把專案知識、決策與待辦保存在本機 SQLite。每筆�
 
 三種形態共享相同的 Core 和資料格式。建置工具核對[來源鎖](release/source.macos-arm64.json)與[依賴鎖](release/dependencies.macos-arm64.json)。本機建置使用 ad hoc 簽章，供本機試用與驗收。
 
+## Demo
+
+使用 Complete 建立隔離的合成庫，透過正式 Skill 保存一筆有來源的私密草稿，再到 Desktop 清單與 3D 宇宙查看。3D 位置用於視覺探索，線條代表已保存的關係。[合成資料示範步驟](docs/demo/QUICK_DEMO.md)
+
+![歷史 local.12 R2 合成資料操作錄影](docs/demo/local12-r2/walkthrough.gif)
+
+錄影來自歷史 local.12 R2 的實際 App 與合成資料。[錄製來源與範圍](docs/demo/local12-r2/README.md)
+
 ## AI 接入與資料控制
 
 | 客戶端 | 接入方式 |

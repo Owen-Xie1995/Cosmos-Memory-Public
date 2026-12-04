@@ -1,0 +1,113 @@
+{
+  "format": "cosmos-recorded-demo-v1",
+  "synthetic_only": true,
+  "frames": [
+    {
+      "file": "000.png",
+      "label": "錄製：一般模式 · 同一份合成記憶",
+      "duration": 1800
+    },
+    {
+      "file": "001.png",
+      "label": "選擇專案 · 客戶端設定仍須預覽與批准",
+      "duration": 1400
+    },
+    {
+      "file": "002.png",
+      "label": "3D 記憶宇宙 · 實際保存的星體與關係",
+      "duration": 1800
+    },
+    {
+      "file": "003.png",
+      "label": "本次 Codex 分析 → Skill／Core 實際保存 · 星體同步更新",
+      "duration": 180
+    },
+    {
+      "file": "004.png",
+      "label": "本次 Codex 分析 → Skill／Core 實際保存 · 星體同步更新",
+      "duration": 180
+    },
+    {
+      "file": "005.png",
+      "label": "本次 Codex 分析 → Skill／Core 實際保存 · 星體同步更新",
+      "duration": 180
+    },
+    {
+      "file": "006.png",
+      "label": "本次 Codex 分析 → Skill／Core 實際保存 · 星體同步更新",
+      "duration": 180
+    },
+    {
+      "file": "007.png",
+      "label": "本次 Codex 分析 → Skill／Core 實際保存 · 星體同步更新",
+      "duration": 1600
+    },
+    {
+      "file": "008.png",
+      "label": "獨立新 Skill 程序讀回核對 · 非新的原生 AI 對話",
+      "duration": 1800
+    },
+    {
+      "file": "009.png",
+      "label": "開發者模式 · 同庫診斷、來源與 MCP 設定",
+      "duration": 1800
+    },
+    {
+      "file": "010.png",
+      "label": "同一筆記憶的實際來源、分類與識別資訊",
+      "duration": 1800
+    },
+    {
+      "file": "011.png",
+      "label": "Your memories. Your models. Your control.",
+      "duration": 1600
+    }
+  ],
+  "native_claude_session": false,
+  "new_native_codex_session": false,
+  "analysis_author": "Codex, current authorized development conversation",
+  "model_called_by_recorder": false,
+  "independent_skill_readback": true,
+  "real_product_sources": true,
+  "private_data_used": false,
+  "before_project_count": 6,
+  "desktop_updated_without_manual_refresh": true,
+  "after_project_count": 7,
+  "memory_id": "star-ac232dcc1c81",
+  "row_version": "204043ae126c23aeeec5ff9cc98f44fba428e3756e9575721e02c01e2c3673fa",
+  "source": "synthetic:local12-r2/recorded-demo/current-codex",
+  "classification_saved": true,
+  "final_total_count": 8,
+  "final_relation_count": 2,
+  "gui_saved_classification_confirmed": true,
+  "recorded_date": "2026-10-28",
+  "frame_capture": "Electron BrowserWindow.capturePage of real product sources",
+  "caption_strip": "Added outside the UI; captured UI content unchanged",
+  "font": "System STHeiti; font file not redistributed",
+  "native_ai_status": "No new native Codex or Claude session in this recording; independent Skill subprocess only",
+  "reproduction": [
+    "scripts/prepare_recorded_demo.py",
+    "scripts/capture_demo.cjs",
+    "scripts/render_demo_gif.py"
+  ],
+  "raw_frame_sha256": {
+    "000.png": "2d675fa5af15bbb7b6a9d9c98ac98a2d02750cfe0142ad24b23c13d224223109",
+    "001.png": "f95e1a03806109b0068c915072fbfecdee7369a7ad66dfe88e1a2feb95d8c5a8",
+    "002.png": "7cafb981f9e08c014a6e294eac8432aeec5deba1b0448096287fc9c4241e83aa",
+    "003.png": "3c165262f5d416f429283ec983b429e0707a94c4ae3986ed25d659bd9aeebdd8",
+    "004.png": "c267f6dc146f81889505222279e38e1d4e9e2cc5000cdc02c291e558befb178e",
+    "005.png": "566aab5293a3c7f93fc214ebb639c8733fad71df0796a3e5e9017e0461c2be20",
+    "006.png": "95b000c48fb03f01b4f9d645145718f7d1ff94d3e1f8a085e85046d691853987",
+    "007.png": "f13b173f9c216af2f83e2d3b4eca85877e6451fe4451c3543df0c1924e75dcb5",
+    "008.png": "1cbd3902ca2acf379ee542af393f9ee3ce3b45e93a532c13c79dd9cacb0f9889",
+    "009.png": "28db856c4aa9a6dc0cbe7e3e1f196fa44d24bc253feda260343d00f5b172ada6",
+    "010.png": "27151f5bf22a00b1fc30dffc6f2b79658781a0d79308388407eab3a412202cf3",
+    "011.png": "21469da53f14cdcf7e67254a72941aad15be32e85052242d21e22b26f02231bc"
+  },
+  "media_sha256": {
+    "walkthrough.gif": "510f39aeb5c1949eed017b5765142c30b930ad1ddd47f1be904413d28dcef316",
+    "overview.png": "2d675fa5af15bbb7b6a9d9c98ac98a2d02750cfe0142ad24b23c13d224223109",
+    "universe.png": "7cafb981f9e08c014a6e294eac8432aeec5deba1b0448096287fc9c4241e83aa",
+    "developer.png": "28db856c4aa9a6dc0cbe7e3e1f196fa44d24bc253feda260343d00f5b172ada6"
+  }
+}

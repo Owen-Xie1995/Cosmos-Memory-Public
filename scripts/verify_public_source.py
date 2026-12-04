@@ -1,6 +1,7 @@
 """Check the Git index, project ignore rules, and the locked build inputs."""
 
 import hashlib
+import json
 from pathlib import Path, PurePosixPath
 import re
 import runpy
@@ -11,6 +12,18 @@ ROOT = Path(__file__).resolve().parents[1]
 FILE_LIST = 'PUBLIC_FILES.txt'
 LICENSE_SHA256 = 'cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30'
 SOURCE_SUFFIXES = {'.cjs', '.css', '.html', '.js', '.json', '.md', '.py', '.sh', '.txt', '.yml'}
+DEMO_PROVENANCE = 'docs/demo/local12-r2/provenance.json'
+DEMO_MEDIA_PREFIX = 'docs/demo/local12-r2/'
+DEMO_MEDIA_SIGNATURES = {
+    '.gif': (b'GIF89a', b'GIF87a'),
+    '.png': (b'\x89PNG\r\n\x1a\n',),
+}
+VERIFIED_DEMO_MEDIA = {
+    'docs/demo/local12-r2/developer.png': '28db856c4aa9a6dc0cbe7e3e1f196fa44d24bc253feda260343d00f5b172ada6',
+    'docs/demo/local12-r2/overview.png': '2d675fa5af15bbb7b6a9d9c98ac98a2d02750cfe0142ad24b23c13d224223109',
+    'docs/demo/local12-r2/universe.png': '7cafb981f9e08c014a6e294eac8432aeec5deba1b0448096287fc9c4241e83aa',
+    'docs/demo/local12-r2/walkthrough.gif': '510f39aeb5c1949eed017b5765142c30b930ad1ddd47f1be904413d28dcef316',
+}
 UNSUFFIXED = {'.gitignore', 'LICENSE', 'NOTICE', 'scripts/p2/cosmos'}
 ALLOWED_DIRS = {'apps', 'cosmos-memory', 'docs', 'release', 'scripts', 'skills'}
 WORKFLOW = '.github/workflows/source-verification.yml'
@@ -78,12 +91,28 @@ def verify_file(name):
             f'Excluded directory or document: {name}')
     require(name in HIDDEN_SOURCE or (not any(part.startswith('.') for part in path.parts)
             and (len(path.parts) == 1 or path.parts[0] in ALLOWED_DIRS)), f'Unexpected source area: {name}')
-    require(name in UNSUFFIXED or path.suffix in SOURCE_SUFFIXES, f'Unexpected source extension: {name}')
     file = ROOT / name
     require(file.is_file() and file.resolve() == file, f'Expected a regular source file: {name}')
     data = file.read_bytes()
-    require(b'\0' not in data and not PRIVATE_CONTENT.search(data), f'Binary data or private marker: {name}')
+    require(not PRIVATE_CONTENT.search(data), f'Private marker: {name}')
+    if name in VERIFIED_DEMO_MEDIA:
+        signatures = DEMO_MEDIA_SIGNATURES.get(path.suffix, ())
+        require(signatures and data.startswith(signatures), f'Unexpected demo media header: {name}')
+        require(hashlib.sha256(data).hexdigest() == VERIFIED_DEMO_MEDIA[name], f'Demo media checksum differs: {name}')
+        return 'media'
+    require(name in UNSUFFIXED or path.suffix in SOURCE_SUFFIXES, f'Unexpected source extension: {name}')
+    require(b'\0' not in data, f'Binary data: {name}')
     data.decode('utf-8')
+    return 'text'
+
+
+def verify_demo_provenance(expected):
+    require({DEMO_PROVENANCE, *VERIFIED_DEMO_MEDIA} <= set(expected), 'Missing verified demo media or provenance')
+    provenance = json.loads((ROOT / DEMO_PROVENANCE).read_text(encoding='utf-8'))
+    require(provenance.get('synthetic_only') is True and provenance.get('private_data_used') is False,
+            'Demo provenance must be synthetic-only without private data')
+    recorded = {DEMO_MEDIA_PREFIX + name: digest for name, digest in provenance.get('media_sha256', {}).items()}
+    require(recorded == VERIFIED_DEMO_MEDIA, 'Demo provenance media_sha256 differs from verified allowlist')
 
 
 def main():
@@ -93,15 +122,21 @@ def main():
     require({FILE_LIST, 'LICENSE', 'NOTICE', 'BRAND_POLICY.md'} | HIDDEN_SOURCE <= set(expected),
             'Missing public metadata')
     verify_ignore_rules(expected)
+    text_count = 0
+    media_count = 0
     for name in expected:
-        verify_file(name)
+        if verify_file(name) == 'media':
+            media_count += 1
+        else:
+            text_count += 1
+    verify_demo_provenance(expected)
     license_data = (ROOT / 'LICENSE').read_bytes()
     require(hashlib.sha256(license_data).hexdigest() == LICENSE_SHA256, 'Apache-2.0 license text differs')
     build = runpy.run_path(str(ROOT / 'scripts/p2/build.py'))
     staged_files, _, _ = build['verified_source']()
     build['verified_dependency_lock']()
-    print(f'Confirmed {len(expected)} public text files, {len(IGNORE_PROBES)} ignore probes, '
-          f'{len(staged_files)} locked source inputs and the official dependency lock.')
+    print(f'Confirmed {text_count} public text files, {media_count} verified demo media files, '
+          f'{len(IGNORE_PROBES)} ignore probes, {len(staged_files)} locked source inputs and the official dependency lock.')
 
 
 if __name__ == '__main__':

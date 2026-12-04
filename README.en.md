@@ -16,6 +16,14 @@ This source tree contains code, tooling, and synthetic tests. On Apple Silicon m
 
 All three modes share the same core and data format. The build tools check the [source lock](release/source.macos-arm64.json) and the [dependency lock](release/dependencies.macos-arm64.json). Local builds use ad hoc signatures for evaluation and testing.
 
+## Demo
+
+Use Complete to create a disposable synthetic store, save one sourced private draft through the official Skill, and see it in the Desktop list and 3D universe. Positions are illustrative and lines show saved relationships. [Hands-on walkthrough](docs/demo/QUICK_DEMO.md#english)
+
+![Archived local.12 R2 walkthrough using synthetic data](docs/demo/local12-r2/walkthrough.gif)
+
+The recording shows the historical local.12 R2 app with synthetic data. [Recording provenance and scope](docs/demo/local12-r2/README.md#english)
+
 ## AI connections and data control
 
 | Client | Connection |
