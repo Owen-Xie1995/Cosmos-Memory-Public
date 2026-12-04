@@ -1,8 +1,8 @@
 # 第三方依賴 / Third-party dependencies
 
-[LICENSE](LICENSE) 適用於 Cosmos Memory 自有程式碼。第三方軟體沿用各自的授權。公開來源的審查範圍見 [PUBLIC_FILES.txt](PUBLIC_FILES.txt)。本次核對未發現隨來源散布的第三方程式庫、字型、模型或圖片。介面與匯出範本使用專案內的 HTML、CSS、Canvas 與 WebGL 程式碼，並使用本機字型。原品牌圖稿由 [品牌說明](BRAND_POLICY.md) 獨立管理。
+[LICENSE](LICENSE) 適用於 Cosmos Memory 自有程式碼。第三方軟體沿用各自的授權。公開來源的審查範圍見 [PUBLIC_FILES.txt](PUBLIC_FILES.txt)。介面與匯出範本使用專案內的 HTML、CSS、Canvas 與 WebGL 程式碼，並使用本機字型。原品牌圖稿由 [品牌說明](BRAND_POLICY.md) 獨立管理。
 
-[LICENSE](LICENSE) applies to Cosmos Memory's original code. Third-party software retains its upstream license. [PUBLIC_FILES.txt](PUBLIC_FILES.txt) lists the reviewed source paths. The review identified no third-party library, font, model, or image distributed in that tree. The interface and export template use project HTML, CSS, Canvas, and WebGL code with local fonts. The [brand policy](BRAND_POLICY.md) covers the original artwork separately.
+[LICENSE](LICENSE) applies to Cosmos Memory's original code. Third-party software retains its upstream license. [PUBLIC_FILES.txt](PUBLIC_FILES.txt) lists the reviewed source paths. The interface and export template use project HTML, CSS, Canvas, and WebGL code with local fonts. The [brand policy](BRAND_POLICY.md) covers the original artwork separately.
 
 | 外部依賴 / External dependency | 用途 / Use | 上游授權與公告 / Upstream terms and notices |
 | --- | --- | --- |
@@ -21,3 +21,41 @@ Desktop's optional Ollama, llama.cpp, or MLX integrations use a user-provided lo
 來源預覽不包含這些依賴的程式庫或安裝套件。macOS 本機建置的官方輸入以版本與 SHA-256 固定，並使用系統的命令列工具。本機套件會在 `THIRD_PARTY_NOTICES` 放置隨附元件的基本公告。二進位再散布仍需就成品核對完整授權、資料映射權利、適用的對應原始碼及簽章驗收。FFmpeg 與媒體編解碼權利適用於包含相關元件的成品。 [官方依賴鎖](release/dependencies.macos-arm64.json)
 
 The source preview contains no library or installer from these dependencies. Local macOS builds pin official inputs by version and SHA-256 and use the system command-line tools. Local packages place baseline notices for bundled components in `THIRD_PARTY_NOTICES`. Binary redistribution requires a separate review of complete notices, data mapping rights, applicable corresponding-source obligations, and signing checks against the actual package. FFmpeg and media codec rights apply to packages containing those components. [Pinned official dependencies](release/dependencies.macos-arm64.json)
+
+## R2 screenshots / R2 截圖
+
+歷史 local.12 R2 的三張 PNG 截圖內嵌 Display P3 ICC 色彩設定檔，設定檔標示 Google Inc. 2016。下方保留對應 Skia 的授權與公告。畫面中的品牌標誌依品牌政策管理。 [Skia 色彩設定檔產生程式](https://skia.googlesource.com/skia/+/886e42fda11610a56dd1b22e8697e27f9d1e34f2/src/encode/SkICC.cpp) · [品牌政策](BRAND_POLICY.md)
+
+The three historical local.12 R2 PNG screenshots embed a Display P3 ICC profile marked Google Inc. 2016. The corresponding Skia license and notice appear below. The brand policy applies to the marks visible in the recording. [Skia ICC profile generator](https://skia.googlesource.com/skia/+/886e42fda11610a56dd1b22e8697e27f9d1e34f2/src/encode/SkICC.cpp) · [Brand policy](BRAND_POLICY.md)
+
+~~~text
+Copyright (c) 2011 Google Inc. All rights reserved.
+
+Redistribution and use in source and binary forms, with or without
+modification, are permitted provided that the following conditions are
+met:
+
+  * Redistributions of source code must retain the above copyright
+    notice, this list of conditions and the following disclaimer.
+
+  * Redistributions in binary form must reproduce the above copyright
+    notice, this list of conditions and the following disclaimer in
+    the documentation and/or other materials provided with the
+    distribution.
+
+  * Neither the name of the copyright holder nor the names of its
+    contributors may be used to endorse or promote products derived
+    from this software without specific prior written permission.
+
+THIS SOFTWARE IS PROVIDED BY THE COPYRIGHT HOLDERS AND CONTRIBUTORS
+"AS IS" AND ANY EXPRESS OR IMPLIED WARRANTIES, INCLUDING, BUT NOT
+LIMITED TO, THE IMPLIED WARRANTIES OF MERCHANTABILITY AND FITNESS FOR
+A PARTICULAR PURPOSE ARE DISCLAIMED. IN NO EVENT SHALL THE COPYRIGHT
+OWNER OR CONTRIBUTORS BE LIABLE FOR ANY DIRECT, INDIRECT, INCIDENTAL,
+SPECIAL, EXEMPLARY, OR CONSEQUENTIAL DAMAGES (INCLUDING, BUT NOT
+LIMITED TO, PROCUREMENT OF SUBSTITUTE GOODS OR SERVICES; LOSS OF USE,
+DATA, OR PROFITS; OR BUSINESS INTERRUPTION) HOWEVER CAUSED AND ON ANY
+THEORY OF LIABILITY, WHETHER IN CONTRACT, STRICT LIABILITY, OR TORT
+(INCLUDING NEGLIGENCE OR OTHERWISE) ARISING IN ANY WAY OUT OF THE USE
+OF THIS SOFTWARE, EVEN IF ADVISED OF THE POSSIBILITY OF SUCH DAMAGE.
+~~~

@@ -5,6 +5,7 @@ all sources are authorized synthetic fixtures. Processes never use a real
 client profile, global Skill, user database, model service or network endpoint.
 """
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
 import json
 import os
 from pathlib import Path
@@ -22,6 +23,7 @@ SKILL=ROOT/'skills/cosmos-memory/scripts/memory.py';MCP=ADAPTERS/'mcp_server.py'
 sys.path.insert(0,str(SCRIPTS));sys.path.insert(0,str(ADAPTERS))
 import user_store,user_recovery
 import memory_store_lock as store_lock
+import memory_store_manager as store_manager
 
 PROJECT='local13 concurrency synthetic project'
 
@@ -344,6 +346,48 @@ class Local13ConcurrencyTests(unittest.TestCase):
         with store_lock.user_exclusive_lease(self.db):
             self.assertTrue(owner.is_file())
         self.assertFalse(lease.exists())
+
+    def test_detached_descriptor_cannot_remove_named_lease_resources(self):
+        synthetic = self.base / 'synthetic-managed-store'
+        initialized = subprocess.run([sys.executable, '-I', '-S', '-B', str(SKILL),
+            '--data-dir', str(synthetic), 'init'], text=True, capture_output=True,
+            timeout=15, env=self.environment)
+        self.assertEqual(initialized.returncode, 0, initialized.stderr)
+        synthetic_db = synthetic / 'memory.sqlite3'
+        self.assertTrue(store_manager.enable({'database': str(synthetic_db), 'synthetic': True})['ok'])
+
+        detached = self.base / 'descriptor-fixture'
+        detached.touch(mode=0o600)
+        detached_info = detached.lstat()
+
+        def identity_and_content(path):
+            info = path.lstat()
+            return info.st_dev, info.st_ino, path.read_bytes()
+
+        cases = (
+            (synthetic_db, store_lock.paths_for, store_lock.exclusive_lease,
+             store_lock.probe_lease, 'STORE_LEASE_CHANGED'),
+            (self.db, store_lock.user_paths_for, store_lock.user_exclusive_lease,
+             store_lock.probe_user_lease, 'USER_STORE_LEASE_CHANGED'),
+        )
+        for database, paths, acquire, probe, error_code in cases:
+            with self.subTest(store=error_code):
+                directory = paths(database)[1] / 'operation.lock'
+                lock, owner = directory / 'owner.lock', directory / 'owner.json'
+                database_before = database.read_bytes()
+                with self.assertRaisesRegex(store_lock.StoreError, f'^{error_code}$') as caught:
+                    with ExitStack() as simulated:
+                        with acquire(database):
+                            self.assertFalse(os.path.samestat(detached_info, lock.lstat()))
+                            named_resources = [identity_and_content(path) for path in (lock, owner)]
+                            # Simulate only the old descriptor's identity at cleanup.
+                            # The named resources keep their original inode and data.
+                            simulated.enter_context(patch.object(store_lock.os, 'fstat',
+                                return_value=detached_info))
+                self.assertTrue(caught.exception.lease_operation_completed)
+                self.assertEqual([identity_and_content(path) for path in (lock, owner)], named_resources)
+                self.assertEqual(probe(database), 'stale')
+                self.assertEqual(database.read_bytes(), database_before)
 
     def test_cleanup_error_preserves_the_primary_exception_and_releases_the_os_lock(self):
         primary = store_lock.StoreError('SYNTHETIC_OPERATION_STOPPED')

@@ -73,6 +73,12 @@ PROJECT="My Project"
 
 `status` 會顯示 Store 狀態。含 Skill 的安裝會核對 Store ID 與 Generation；接上後，`./cosmos verify` 也會核對 Skill 檔案與安裝清單。 / `status` displays store health. Skill installations also verify the Store ID and Generation. After attachment, `./cosmos verify` checks the installed Skill files and manifest.
 
+## Recovery when the lease file is missing
+
+受管理 Store 的操作 lease 目錄存在但缺少 `owner.lock` 時，Store 會提示需要復原，產品會拒絕就地復原，並可能顯示 `STORE_PATH_MISSING`。停止 Desktop 與所有連入該 Store 的 Agent 寫入，保留整個 Store 目錄、管理資料與既有備份。先核對 `status`，透過私下管道向維護者提供已去識別的錯誤代碼。保留現有 lease，請勿自行重建鎖檔、修改 Generation 或重送 `UNKNOWN` 的操作。經 Owner 批准後，可在獨立位置核對先前已驗證的備份。
+
+If a managed store has an operation lease directory with a missing `owner.lock`, status reports that recovery is required. The product refuses in-place recovery and may return `STORE_PATH_MISSING`. Stop Desktop and agent writes to that store and preserve the entire store directory, its management files, and existing backups. Check `status` and share only redacted error codes with a maintainer through a private channel. Leave the lease in place, including its missing file, and keep the generation unchanged. Inspect an `UNKNOWN` outcome before any retry. A previously verified backup can be assessed in a separate location with the owner's approval.
+
 ## Uninstall and restore
 
 先結束使用此安裝的 Desktop 與 Agent，再指定同一磁碟上尚不存在的封存路徑。這會移出安裝與設定，外部 Store 留在原位置。 / Quit Desktop and any agent using the installation, then pick a new retirement path on the same volume. This moves the installation and its settings aside and preserves the external store.
