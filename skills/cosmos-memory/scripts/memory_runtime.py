@@ -1,9 +1,9 @@
 #!/usr/bin/env python3
-"""Official daily Skill entry; frozen CLI semantics with a runtime recall gate.
+"""Official daily Skill entry with a runtime recall gate.
 
-The preserved memory.py is the historical benchmark CLI in the repository;
-fresh runtime installs preserve it as frozen_memory.py. Only this process's
-organize adapter import is replaced. No frozen source or user state is patched.
+This delegates to the product's CLI implementation, installed under the v1
+compatibility name frozen_memory.py. Only this process's organize adapter
+import is replaced.
 """
 import importlib
 from pathlib import Path
@@ -36,7 +36,7 @@ def main():
     frozen, adapters, scripts = paths()
     sys.path[:0] = [str(adapters), str(scripts)]
     # The runtime adapter first imports and holds the original module. The
-    # process-local alias then redirects the frozen CLI's late organize import;
+    # process-local alias then redirects the underlying CLI's late organize import;
     # all other commands, parsing, IO bounds and binding checks remain intact.
     runtime = importlib.import_module('agent_memory_runtime')
     previous = sys.modules.get('agent_memory')

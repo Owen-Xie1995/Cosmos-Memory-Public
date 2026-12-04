@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
-"""Normal-runtime capability boundary around the unchanged frozen adapter.
+"""Product capability boundary for the shared Agent, Skill and Desktop adapter.
 
-reliable_r1 remains a failed, frozen research candidate. Normal Agent/Skill/
-Desktop calls cannot enable it by choosing a store or adding request flags.
-This is an application boundary, not an OS sandbox against local code changes.
+Lexical and explicit product_v1 recall are available in normal runtime.
+Research strategy reliable_r1 is refused before the adapter opens the store.
 """
 import argparse
 from pathlib import Path

@@ -360,7 +360,7 @@ def dispatch(database, request, *, fault=None):
         require(type(database) is str and Path(database).is_absolute(), 'ABSOLUTE_DATABASE_REQUIRED')
         if 'expected_generation' in request:
             require(type(request['expected_generation']) is int and request['expected_generation'] >= 1, 'USER_STORE_GENERATION_REQUIRED')
-        mutation_started = action in ('backup', 'restore', 'recover', 'mark_backup')
+        mutation_started = action in ('backup', 'restore', 'recover', 'mark_backup', 'preview_restore')
         if action in ('backup_inventory', 'mark_backup', 'preview_cleanup'):
             from user_backup_inventory import inventory, mark, cleanup_preview
             return {'backup_inventory': inventory, 'mark_backup': mark, 'preview_cleanup': cleanup_preview}[action](database, request)
@@ -368,14 +368,18 @@ def dispatch(database, request, *, fault=None):
         return fn(database, request, **({'fault': fault} if action in ('backup', 'restore') else {}))
     except (StoreError, OSError, ValueError, TypeError, KeyError, sqlite3.Error) as error:
         code = str(error) if isinstance(error, StoreError) else 'USER_STORE_OPERATION_STOPPED'
-        # Known validations before any pending transition prove rejection. Once
-        # pending exists, errors are UNKNOWN and must not trigger blind retry.
+        # A cleanup error after a completed operation may occur after the
+        # pending transition was cleared. Preserve uncertainty in both cases.
+        cleanup_after_completion = mutation_started and getattr(error, 'lease_operation_completed', False)
         pending = False
         try:
             pending = read_user_state(database).get('pending') is not None
         except Exception:
             pending = mutation_started and not isinstance(error, StoreError)
         not_started = code in ('USER_STORE_BUSY', 'USER_STORE_BUSY_OR_RECOVERY_REQUIRED', 'USER_STORE_RECOVERY_REQUIRED', 'USER_STORE_APPROVAL_REQUIRED', 'USER_STORE_BINDING_STALE')
+        unknown = cleanup_after_completion or (pending and mutation_started and not not_started)
         return {'format': FORMAT, 'ok': False, 'code': code, 'retry_automatically': False,
-            'write_outcome': 'UNKNOWN' if pending and mutation_started and not not_started else 'NOT_WRITTEN',
-            'recovery_required': bool(pending) and code not in ('USER_STORE_BUSY','USER_STORE_BUSY_OR_RECOVERY_REQUIRED'), 'permissions': PERMISSIONS}
+            'write_outcome': 'UNKNOWN' if unknown else 'NOT_WRITTEN',
+            'recovery_required': bool(cleanup_after_completion or
+                (pending and code not in ('USER_STORE_BUSY', 'USER_STORE_BUSY_OR_RECOVERY_REQUIRED'))),
+            'permissions': PERMISSIONS}

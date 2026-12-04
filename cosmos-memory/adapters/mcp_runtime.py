@@ -1,9 +1,5 @@
 #!/usr/bin/env python3
-"""Normal stdio MCP entry; failed reliable_r1 is not a runtime capability.
-
-The original mcp_server.py remains byte-identical for frozen research replay.
-Normal connections use this entry, with the same Core and scope protections.
-"""
+"""Product stdio MCP entry with lexical recall and opt-in product_v1."""
 import argparse
 import copy
 import json
@@ -11,12 +7,12 @@ from pathlib import Path
 import sys
 
 sys.path.insert(0,str(Path(__file__).resolve().parent))
-import mcp_server as _frozen
+import mcp_server as _protocol
 from agent_memory_runtime import execute,strict_json,MAX_INPUT,MAX_OUTPUT
 
-SUPPORTED_PROTOCOL_VERSIONS=_frozen.SUPPORTED_PROTOCOL_VERSIONS
+SUPPORTED_PROTOCOL_VERSIONS=_protocol.SUPPORTED_PROTOCOL_VERSIONS
 TOOLS=[]
-for name,action,description,original_schema in _frozen.TOOLS:
+for name,action,description,original_schema in _protocol.TOOLS:
     schema=copy.deepcopy(original_schema)
     strategy=schema.get('properties',{}).get('strategy')
     if strategy:
@@ -34,16 +30,15 @@ def handle(database,project,message,*,expected_store_binding=None):
         return {'jsonrpc':'2.0','id':None,'error':{'code':-32600,'message':'Batch requests unsupported'}}
     has_id='id' in message
     raw_id=message.get('id')
-    mid=raw_id if _frozen.valid_rpc_id(raw_id) else None
-    if message.get('jsonrpc')!='2.0' or type(message.get('method')) is not str or (has_id and not _frozen.valid_rpc_id(raw_id)):
+    mid=raw_id if _protocol.valid_rpc_id(raw_id) else None
+    if message.get('jsonrpc')!='2.0' or type(message.get('method')) is not str or (has_id and not _protocol.valid_rpc_id(raw_id)):
         return {'jsonrpc':'2.0','id':mid,'error':{'code':-32600,'message':'Invalid Request'}}
     method=message['method']
-    if method.startswith('notifications/'):
-        return None
     if not has_id:
-        return {'jsonrpc':'2.0','id':None,'error':{'code':-32600,'message':'Request id required'}}
+        return None
     def result(value):return {'jsonrpc':'2.0','id':mid,'result':value}
     def error(code,detail):return {'jsonrpc':'2.0','id':mid,'error':{'code':code,'message':detail}}
+    if method.startswith('notifications/'):return error(-32600,'Notification must not include an id')
     if method=='tools/list':
         return result({'tools':[{'name':name,'description':description,'inputSchema':schema,
             'annotations':{'readOnlyHint':action in ('status','list','show','search','recall','categories','versions'),
@@ -65,13 +60,11 @@ def handle(database,project,message,*,expected_store_binding=None):
         request['action']=action
         # A hidden schema enum is not the enforcement boundary: even a raw
         # JSON client supplying reliable_r1 reaches the explicit runtime gate.
-        value=execute(database,project,request,expected_store_binding=expected_store_binding)
-        return result({'content':[{'type':'text','text':json.dumps(value,ensure_ascii=False,separators=(',',':'))}],
-            'isError':not value['ok']})
-    response=_frozen.handle(database,project,message,expected_store_binding=expected_store_binding)
+        return result(_protocol.call_tool(execute,database,project,request,expected_store_binding))
+    response=_protocol.handle(database,project,message,expected_store_binding=expected_store_binding)
     if method=='initialize' and response and 'result' in response:
         response['result']['serverInfo']['version']='0.3.0-local.13-r1-runtime'
-        response['result']['instructions']+=' Normal runtime does not expose reliable_r1. Frozen research entry points are not normal client configuration and confer no permission to use private data.'
+        response['result']['instructions']+=' Product recall defaults to lexical matching and supports explicit product_v1. Inspect any UNKNOWN write outcome before retrying.'
     return response
 
 
@@ -97,7 +90,7 @@ def main():
             sys.stderr.write('Cosmos MCP input limit; connection closed without retry.\n');return 10
         value=None
         try:
-            value=strict_json(raw)
+            value=strict_json(raw.decode('utf-8','strict'))
         except (ValueError,TypeError,RecursionError):
             response={'jsonrpc':'2.0','id':None,'error':{'code':-32700,'message':'Parse error'}}
         else:
@@ -105,16 +98,16 @@ def main():
                 response={'jsonrpc':'2.0','id':None,'error':{'code':-32600,'message':'Batch and non-object requests unsupported'}}
             else:
                 method=value.get('method')
-                valid_frame=value.get('jsonrpc')=='2.0' and type(method) is str and ('id' not in value or _frozen.valid_rpc_id(value.get('id')))
-                if valid_frame and method.startswith('notifications/'):
-                    response=None
-                elif valid_frame and 'id' in value and not initialized and method not in ('initialize','ping','server/discover'):
+                valid_frame=value.get('jsonrpc')=='2.0' and type(method) is str and ('id' not in value or _protocol.valid_rpc_id(value.get('id')))
+                if (valid_frame and 'id' in value and not initialized
+                        and method not in ('initialize','ping','server/discover')
+                        and not method.startswith('notifications/')):
                     response={'jsonrpc':'2.0','id':value['id'],'error':{'code':-32002,'message':'Initialize first'}}
                 else:
                     try:
                         response=handle(args.database,args.project,value,expected_store_binding=pinned_binding)
                     except Exception:
-                        response={'jsonrpc':'2.0','id':value.get('id') if _frozen.valid_rpc_id(value.get('id')) else None,'error':{'code':-32603,'message':'Internal error'}}
+                        response={'jsonrpc':'2.0','id':value.get('id') if _protocol.valid_rpc_id(value.get('id')) else None,'error':{'code':-32603,'message':'Internal error'}}
                     if method=='initialize' and response and 'result' in response:
                         initialized=True
                         sys.stderr.write('Cosmos MCP runtime lifecycle: initialized\n');sys.stderr.flush()
@@ -124,18 +117,15 @@ def main():
                 params=value.get('params',{}) if type(value) is dict else {}
                 tool_name=params.get('name') if type(params) is dict else None
                 named=BY_NAME.get(tool_name) if type(tool_name) is str else None
-                mutation=type(value) is dict and value.get('method')=='tools/call' and named and named[0] in ('submit','apply','reject','save_draft')
-                rid=value.get('id') if type(value) is dict and _frozen.valid_rpc_id(value.get('id')) else None
+                mutation=type(value) is dict and value.get('method')=='tools/call' and named and named[0] in _protocol.MUTATION_ACTIONS
+                rid=value.get('id') if type(value) is dict and _protocol.valid_rpc_id(value.get('id')) else None
                 if mutation:
-                    stopped={'ok':False,'code':'MCP_RESPONSE_LIMIT_NO_RETRY','write_outcome':'UNKNOWN',
-                        'may_have_committed':True,'retry_automatically':False}
-                    output=json.dumps({'jsonrpc':'2.0','id':rid,'result':{
-                        'content':[{'type':'text','text':json.dumps(stopped,separators=(',',':'))}],'isError':True}})+'\n'
+                    output=json.dumps({'jsonrpc':'2.0','id':rid,'result':_protocol.uncertain_write_result('MCP_RESPONSE_LIMIT_NO_RETRY')})+'\n'
                 else:
                     output=json.dumps({'jsonrpc':'2.0','id':rid,'error':{
                         'code':-32000,'message':'Output limit; narrow query. No mutation was requested.'}})+'\n'
             try:
-                _frozen._emit(output)
+                _protocol._emit(output)
             except BrokenPipeError:
                 return 0
     return 0

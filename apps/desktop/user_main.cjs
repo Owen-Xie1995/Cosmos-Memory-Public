@@ -23,7 +23,7 @@ function core(request){return new Promise(resolve=>{
  const timer=setTimeout(()=>{stopped=true;child.kill('SIGKILL');},25000);child.stdout.on('data',b=>{bytes+=Buffer.byteLength(b);out+=b;if(bytes>262144){stopped=true;child.kill('SIGKILL');}});child.stderr.resume();child.stdin.on('error',()=>{});
  child.on('error',()=>{clearTimeout(timer);resolve({ok:false,code:'USER_CORE_START_FAILED'});});child.on('close',()=>{clearTimeout(timer);try{resolve(stopped?{ok:false,code:'USER_INITIALIZATION_UNKNOWN',write_outcome:'UNKNOWN',retry_automatically:false}:JSON.parse(out));}catch{resolve({ok:false,code:'USER_CORE_RESULT_UNKNOWN',write_outcome:'UNKNOWN',retry_automatically:false});}});child.stdin.end(JSON.stringify(request));
 });}
-let onboarding,launching=false,picked=null,busy=false,blockedHealth=null;
+let onboarding,launching=false,picked=null,busy=false,blockedHealth=null,recoveryUnknown=false;
 const rendererRoot=path.join(__dirname,'renderer');
 const page=path.join(rendererRoot,'onboarding.html'),url=pathToFileURL(page).href;
 function valid(event){return Boolean(onboarding&&!onboarding.isDestroyed()&&event.sender===onboarding.webContents&&event.senderFrame&&event.senderFrame===onboarding.webContents.mainFrame&&event.senderFrame.url===url);}
@@ -59,13 +59,17 @@ app.whenReady().then(async()=>{
   if(!valid(event)||!request||typeof request!=='object'||Array.isArray(request))return {ok:false,code:'IPC_REJECTED'};
   if(busy)return {ok:false,code:'BUSY'};
   const pending=runtime.pendingInitialization(control);
-  if(request.action==='status')return {ok:true,selected:!!selected,blocked:!!selected||!!pending,code:selected?'EXISTING_STORE_NEEDS_REVIEW':pending?'INITIALIZATION_REQUIRES_READBACK':'NEW_USER',location:selected?.database||pending?.database||null,pending_location:pending?.database||null,pending_project:pending?.project||null,can_recover:blockedHealth?.state==='RECOVERY_REQUIRED'};
+  if(request.action==='status')return {ok:true,selected:!!selected,blocked:!!selected||!!pending,code:selected?'EXISTING_STORE_NEEDS_REVIEW':pending?'INITIALIZATION_REQUIRES_READBACK':'NEW_USER',location:selected?.database||pending?.database||null,pending_location:pending?.database||null,pending_project:pending?.project||null,can_recover:!recoveryUnknown&&blockedHealth?.state==='RECOVERY_REQUIRED'};
   if(request.action==='inspect_pending'&&pending&&!selected&&request.approved===true&&Object.keys(request).every(k=>['action','approved'].includes(k))){
    busy=true;try{const health=await core({action:'status',database:pending.database});if(health.ok&&health.state==='READY')await launch(health);return health;}finally{busy=false;}
   }
   if(request.action==='recover'&&selected&&blockedHealth?.state==='RECOVERY_REQUIRED'&&request.approved===true&&Object.keys(request).every(k=>['action','approved'].includes(k))){
+    if(recoveryUnknown)return {ok:false,code:'USER_RECOVERY_OUTCOME_REVIEW_REQUIRED',write_outcome:'UNKNOWN',retry_automatically:false};
     busy=true;try{const r=await core({action:'recovery',database:selected.database,request:{action:'recover',approved:true}});
-      if(r.write_outcome==='UNKNOWN')runtime.durable(runtime.runtimeStatePath(control,selected.store_id),{format:'cosmos-user-runtime-state-v1',store_id:selected.store_id,write_state:'UNKNOWN'});
+      if(r.write_outcome==='UNKNOWN'){
+        recoveryUnknown=true;
+        runtime.durable(runtime.runtimeStatePath(control,selected.store_id),{format:'cosmos-user-runtime-state-v1',store_id:selected.store_id,write_state:'UNKNOWN'});
+      }
       if(r.ok){
         const health=await core({action:'status',database:selected.database});if(health.ok&&health.state==='READY')await launch(health);
       }return r;}finally{busy=false;}
@@ -75,8 +79,13 @@ app.whenReady().then(async()=>{
   if(selected)return {ok:false,code:'EXISTING_STORE_NEEDS_REVIEW'};
   if(pending)return {ok:false,code:'USER_INITIALIZATION_PENDING_REVIEW'};
   if(request.action==='pick'){
-   const choice=await dialog.showOpenDialog(onboarding,{title:'選擇新記憶庫的父資料夾',properties:['openDirectory']});if(choice.canceled||choice.filePaths.length!==1)return {ok:true,cancelled:true};
-   const parent=fs.realpathSync(choice.filePaths[0]);picked=path.join(parent,'Cosmos Memory');return {ok:true,location:picked,exists:fs.existsSync(picked)};
+   busy=true;
+   try{
+    const choice=await dialog.showOpenDialog(onboarding,{title:'選擇新記憶庫的父資料夾',properties:['openDirectory']});
+    if(choice.canceled||choice.filePaths.length!==1)return {ok:true,cancelled:true};
+    const parent=fs.realpathSync(choice.filePaths[0]);picked=path.join(parent,'Cosmos Memory');
+    return {ok:true,location:picked,exists:fs.existsSync(picked)};
+   }finally{busy=false;}
   }
   if(request.action!=='create'||Object.keys(request).some(k=>!['action','project','approved'].includes(k))||!picked||request.approved!==true)return {ok:false,code:'EXPLICIT_INITIALIZATION_APPROVAL_REQUIRED'};
   if(!validProject(request.project))return {ok:false,code:'USER_STORE_PROJECT_REQUIRED',write_outcome:'NOT_WRITTEN'};

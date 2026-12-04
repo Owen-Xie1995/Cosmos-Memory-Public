@@ -16,6 +16,42 @@ from memory_store_lock import store_lease
 
 
 class ManagedDailySkillTests(unittest.TestCase):
+    def test_lease_exit_failure_does_not_publish_a_success_receipt(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            store = Path(temporary).resolve() / 'synthetic-memory'
+            entry = ROOT / 'skills/cosmos-memory/scripts/memory.py'
+            python = [sys.executable, '-I', '-S', '-B']
+            env = {'HOME': temporary, 'PATH': os.defpath, 'LANG': 'en_US.UTF-8'}
+            result = subprocess.run([*python, str(entry), '--data-dir', str(store), 'init'],
+                                    capture_output=True, text=True, timeout=15, env=env)
+            self.assertEqual(result.returncode, 0, result.stderr)
+            simulate_exit_failure = """
+from contextlib import contextmanager
+import runpy
+import sys
+entry = sys.argv.pop(1)
+main = runpy.run_path(entry)['main']
+lease = main.__globals__['operation_lease']
+@contextmanager
+def lease_with_failed_exit(*args):
+    with lease(*args) as state:
+        yield state
+    raise OSError('synthetic lease exit error')
+main.__globals__['operation_lease'] = lease_with_failed_exit
+raise SystemExit(main())
+"""
+            attempt = subprocess.run([*python, '-c', simulate_exit_failure, str(entry), '--data-dir', str(store),
+                'remember', '--project', 'Synthetic project', '--kind', 'fact', '--title', 'Synthetic Draft',
+                '--content', 'Synthetic content.', '--source', 'synthetic:lease-exit'],
+                capture_output=True, text=True, timeout=15, env=env)
+            self.assertEqual(attempt.returncode, 10, attempt.stderr)
+            self.assertEqual(attempt.stdout, '')
+            self.assertIn('LOCAL_WRITE_OUTCOME_UNKNOWN_NO_RETRY', attempt.stderr)
+            readback = subprocess.run([*python, str(entry), '--data-dir', str(store), 'list', '--project',
+                'Synthetic project', '--brief'], capture_output=True, text=True, timeout=15, env=env)
+            self.assertEqual(readback.returncode, 0, readback.stderr)
+            self.assertEqual([record['title'] for record in json.loads(readback.stdout)], ['Synthetic Draft'])
+
     def test_fresh_skill_processes_recall_only_the_active_reset_or_restored_database(self):
         with tempfile.TemporaryDirectory() as temporary:
             base=Path(temporary).resolve();data=base/'synthetic-memory'

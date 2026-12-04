@@ -1,9 +1,8 @@
 #!/usr/bin/env python3
 """Install a new official runtime Skill; never overwrite an existing copy.
 
-The frozen installer and CLI remain byte-identical research evidence. This
-entry installs the preserved dependencies, wraps only the new copy's daily CLI,
-and explicitly records both the official and historical entry points.
+Install the verified product snapshot with its supported daily and MCP entry
+points. Keep the v1 compatibility filenames for the bundled implementation.
 """
 import argparse
 import hashlib
@@ -30,7 +29,7 @@ def install(destination, data_dir=None):
         raise ValueError('Required runtime allowlisted source file missing')
     # Reserve the destination through the existing installer's exclusive mkdir.
     # A partial or racing destination is never silently adopted or removed.
-    spec = importlib.util.spec_from_file_location('cosmos_frozen_skill_installer', ROOT / 'scripts/install_skill.py')
+    spec = importlib.util.spec_from_file_location('cosmos_skill_installer', ROOT / 'scripts/install_skill.py')
     legacy = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(legacy)
     original = legacy.install(destination, data_dir)
@@ -49,7 +48,8 @@ def install(destination, data_dir=None):
             files.append({'path': path.relative_to(destination).as_posix(), 'sha256': sha(path)})
     manifest = {'format': 'cosmos-skill-runtime-install-v1', 'official_entry': 'scripts/memory.py',
         'official_mcp': 'scripts/core/mcp_runtime.py', 'experimental_reliable_r1_available': False,
-        'frozen_research_entries': ['scripts/frozen_memory.py', 'scripts/core/mcp_server.py', 'scripts/core/agent_memory.py'],
+        # The legacy hash fields authenticate product bytes in this install.
+        'frozen_research_entries': [],
         'frozen_installer_sha256': sha(ROOT / 'scripts/install_skill.py'),
         'frozen_cli_sha256': sha(destination / 'scripts/frozen_memory.py'),
         'files': files, 'database_included': False, 'binding_included': data_dir is not None,

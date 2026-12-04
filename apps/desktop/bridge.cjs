@@ -129,6 +129,10 @@ function runWorker({ python, worker, command, payload, cwd, environment, limits 
       errors.push(chunk);
     });
     child.on('error', () => {
+      if (processId) {
+        stop('CORE_PROCESS_ERROR');
+        return;
+      }
       notifyClose();
       finish({ ok: false, code: 'PROCESS_START_FAILED', write_outcome: 'NOT_WRITTEN', process: { pid: processId, reaped: true } });
     });

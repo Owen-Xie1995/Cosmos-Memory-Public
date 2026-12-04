@@ -7,7 +7,7 @@
     },
     "apps/desktop/bridge.cjs": {
       "scope": "desktop",
-      "sha256": "60212e062ee48fb004094718bb31bc1f0c6b95fcc3256a960930e80617b4f3d6"
+      "sha256": "4cb2efb146bff15e7f38080f4709fd0166028736d5a3d2da3ecaf5c6037445e9"
     },
     "apps/desktop/classification_corrections.cjs": {
       "scope": "desktop",
@@ -15,7 +15,7 @@
     },
     "apps/desktop/client_connections.cjs": {
       "scope": "desktop",
-      "sha256": "12c56ad1c69827612e47eda3b62a0778f9dcd00e4de6eb4c35dc77cc040c60f4"
+      "sha256": "9c4036bc7bdef6920750c759639eee99a1a596ec84e7c3b4f339aad38bd6fea6"
     },
     "apps/desktop/developer_diagnostics.cjs": {
       "scope": "desktop",
@@ -39,11 +39,11 @@
     },
     "apps/desktop/main.cjs": {
       "scope": "desktop",
-      "sha256": "716f7dc675ffd1de1c2b09b8d9b73e01f82b3eb8c5fc9b2d8098f92ec6814b11"
+      "sha256": "9783c6519a23eb693cdfeed8815c57847cd7ae5c92231f17675e8180b3fbe949"
     },
     "apps/desktop/memory_center_controller.cjs": {
       "scope": "desktop",
-      "sha256": "99ea673ad39090c402f094dfb0a6238742a79abfba5fb20d87ade42be35ee932"
+      "sha256": "e34c57dcaed9120d5cac8c1a7c7132c9e78e9c500685f1e30ce38ef224c4bd2e"
     },
     "apps/desktop/memory_changes.cjs": {
       "scope": "desktop",
@@ -75,7 +75,7 @@
     },
     "apps/desktop/renderer/client_setup.js": {
       "scope": "desktop",
-      "sha256": "a2a0793b60db38ba2a1497ba0ff99d91839739032763a694df178a91a4ed6706"
+      "sha256": "0ce5f1280108d4bd95ee3b775813f5b514343a3463cae1e0086d8629284da4f9"
     },
     "apps/desktop/renderer/index.html": {
       "scope": "desktop",
@@ -107,7 +107,7 @@
     },
     "apps/desktop/renderer/onboarding.js": {
       "scope": "desktop",
-      "sha256": "59b144273c9408427fb96a0c34aeaf5da27a7ad08f6ac780dcb73f091fdc4f98"
+      "sha256": "c0d3367c200631017f006d141a56648f3c3fedf0cc1ade5d170450c4e4ac6de4"
     },
     "apps/desktop/renderer/organizer.js": {
       "scope": "desktop",
@@ -163,7 +163,7 @@
     },
     "apps/desktop/user_main.cjs": {
       "scope": "desktop",
-      "sha256": "9dbfd30c6fd1b2e2b43e757a5dff275771396d207046fab2dd2b4d40acc01892"
+      "sha256": "1d0d2ab400d44cacc465cd3545729ec7aa55d4c6d39aeaa01cbbb5e3fa8e1297"
     },
     "apps/desktop/user_outcome_inspection.cjs": {
       "scope": "desktop",
@@ -179,7 +179,7 @@
     },
     "cosmos-memory/adapters/agent_memory_runtime.py": {
       "scope": "core",
-      "sha256": "f6fef64f6a61dddb2c08fd5f3a797361be5bbb5613b7582cf2388aa660720e80"
+      "sha256": "80d0a054b8df838f93994a00f80256e192099bc8692e09cd39ccfd46dc280bbd"
     },
     "cosmos-memory/adapters/client_config_format.py": {
       "scope": "core",
@@ -187,7 +187,7 @@
     },
     "cosmos-memory/adapters/local_import_reader.py": {
       "scope": "core",
-      "sha256": "5d5ab333ad9043647b98b27d4d135a6cdbc2160b86d6c451282d57669993a3fa"
+      "sha256": "150b3c80a8d9c17b797d0d74a6c2e461c5fad1d3adb7b328a1c758d98e88bb0f"
     },
     "cosmos-memory/adapters/local_memory.py": {
       "scope": "core",
@@ -195,15 +195,15 @@
     },
     "cosmos-memory/adapters/mcp_runtime.py": {
       "scope": "core",
-      "sha256": "94df0df1059cd52bea631837d38765fffa0bca0a5ebd0d997ec46819c3eff724"
+      "sha256": "a6683560bb09f13e31b9d6a26202b3569f0fd7aa5472de6e309da238c99a677f"
     },
     "cosmos-memory/adapters/mcp_server.py": {
       "scope": "core",
-      "sha256": "df39d6c7ffc547a7542f0e56536604ba06c72cfc3304b2ffcd9dedfc0445da00"
+      "sha256": "c6ca1ab876c0639d2765cd0afa618ef69ad818443a7636efc67a98f465ee0e6f"
     },
     "cosmos-memory/adapters/memory_store_lock.py": {
       "scope": "core",
-      "sha256": "1e2ddf15d9f4e2c4d5dd5f98c3e79cb05f2353e20a5126a953dd4e82a7976c31"
+      "sha256": "61ead5a01c50a4bdfbf9d19e95afad27192b5fb8db0c59955f51cc6f2ee0b502"
     },
     "cosmos-memory/adapters/memory_store_manager.py": {
       "scope": "core",
@@ -211,7 +211,7 @@
     },
     "cosmos-memory/adapters/skill_memory_bridge.py": {
       "scope": "core",
-      "sha256": "b8ec127813c1140d229ae0e35d125b43142daef6cd5a4605751fc413fc6ea640"
+      "sha256": "226d03c0ecaf56dc9c60412f08f4f913e9ea7a781558223f6a5dd13c6f954265"
     },
     "cosmos-memory/adapters/store_health.py": {
       "scope": "core",
@@ -235,7 +235,7 @@
     },
     "cosmos-memory/scripts/classification_store.py": {
       "scope": "core",
-      "sha256": "fd1668ce3c7a86ead39992419c7088736bee7f2f719d7c6d157e46261475c688"
+      "sha256": "9659fcf9f3803b369af93aaeba4fd8c5585590db13b164e4da4fb02ace45a21e"
     },
     "cosmos-memory/scripts/context_builder.py": {
       "scope": "core",
@@ -267,7 +267,7 @@
     },
     "cosmos-memory/scripts/product_recall.py": {
       "scope": "core",
-      "sha256": "9d22a5cd3dd9678a76016ed35a6d8a452b487b34b9f170933ebd3beca4d2a91f"
+      "sha256": "926e7662726f42bf6c1e39ba1bc89de9e1616dd4d0aa97a4f1d80a5684affc15"
     },
     "cosmos-memory/scripts/recall_snapshot.py": {
       "scope": "core",
@@ -279,7 +279,7 @@
     },
     "cosmos-memory/scripts/reliable_recall_r1.py": {
       "scope": "core",
-      "sha256": "9e131ed44895626b9e4834ab1573f101549186edefafa79a24063bef6ce55ff8"
+      "sha256": "ccd4280dfed5b93a10cf2d97621b8fffcbe3f0063cf162ccf7ee05eb73c9fbff"
     },
     "cosmos-memory/scripts/retrieval.py": {
       "scope": "core",
@@ -295,7 +295,7 @@
     },
     "cosmos-memory/scripts/user_recovery.py": {
       "scope": "core",
-      "sha256": "a16a72a045929951f39cbef53cae505035e449009ad944d107517c0d6a64468b"
+      "sha256": "a936f972adf195323615e2de23a579663d87356f4f6a35ab1e3456c06d9a982e"
     },
     "cosmos-memory/scripts/user_store.py": {
       "scope": "core",
@@ -311,7 +311,7 @@
     },
     "scripts/install_runtime_skill.py": {
       "scope": "installer",
-      "sha256": "8bf5a20d83ace1532b69a076c0cdf350e179c2e71e0fd13953e0d3c1f6c999cc"
+      "sha256": "878913f228f2c2eef3a53c706e473fe721f453d423d4b9a2b38f8a29271d14b1"
     },
     "scripts/install_skill.py": {
       "scope": "installer",
@@ -319,16 +319,16 @@
     },
     "skills/cosmos-memory/SKILL.md": {
       "scope": "core",
-      "sha256": "221354d80fb5b1f2bf3b7822efec5346592e516e80ecd4cd6d77b1fdc52f66ee"
+      "sha256": "dc6d2cceb0f9d2fa4af0d7bc720fdeff8100fc28cf7e154bed887d1ea4ab169c"
     },
     "skills/cosmos-memory/scripts/memory.py": {
       "change": "P4 isolated CLI child launch for relocatable Python",
       "scope": "core",
-      "sha256": "89565ac513142ac4d2822d25f8c65254dfc19c8e578c6851673e55e22eb80ad7"
+      "sha256": "4d15bcca821844d8ef19187af91b09bd5cdfb9dce059cb8e249ee7757b2ee9ce"
     },
     "skills/cosmos-memory/scripts/memory_runtime.py": {
       "scope": "core",
-      "sha256": "2edb6dc1435e7ca60ddda4aa7340db77e8830d67bbd480d400ac4fe2c47ab8b5"
+      "sha256": "b7c56faa15c1720ed7a9a31d42e1b349a5e85c06bd10d0cf882c4ff8ee9bc27c"
     }
   },
   "format": "cosmos-source-lock-v1"

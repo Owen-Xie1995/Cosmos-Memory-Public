@@ -3,12 +3,14 @@
 The product runner covers the supported routes. The source lock verifies file
 provenance separately from the preserved historical candidate-freeze test.
 """
+from contextlib import closing
 import hashlib
 import importlib.util
 import json
 import os
 from pathlib import Path
 import re
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -83,6 +85,87 @@ class RuntimeSkillTests(unittest.TestCase):
         self.assertFalse(blocked['ok'])
         self.assertEqual(blocked['code'], REJECTED)
         self.assertEqual(sha(db), before)
+
+    def test_product_recall_pagination_advances_past_a_record_too_large_for_the_page(self):
+        self.assertEqual(self.call('init').returncode, 0)
+        records = (
+            ('Lattice sample', 'Lattice sample ' + '測' * 2400),
+            ('Short note', 'Lattice sample baseline.'),
+        )
+        for title, content in records:
+            saved = self.call('remember', '--project', 'Synthetic runtime', '--title', title,
+                              '--content', content, '--source', 'synthetic:runtime-skill/page-budget')
+            self.assertEqual(saved.returncode, 0, saved.stderr)
+        request = {'action': 'recall', 'strategy': 'product_v1', 'query': 'lattice sample'}
+
+        narrow = self.organize({**request, 'limit': 1, 'budget': 2400})
+        self.assertTrue(narrow['ok'], narrow)
+        self.assertEqual(narrow['records'], [])
+        self.assertEqual(narrow['skipped_for_budget'], 1)
+        self.assertEqual(narrow['next_cursor'], 1)
+        short = self.organize({**request, 'budget': 2400, 'cursor': narrow['next_cursor']})
+        self.assertEqual([r['title'] for r in short['records']], ['Short note'])
+        self.assertIsNone(short['next_cursor'])
+
+        two = self.organize({**request, 'limit': 2, 'budget': 2400})
+        self.assertEqual([r['title'] for r in two['records']], ['Short note'])
+        self.assertEqual(two['skipped_for_budget'], 1)
+        self.assertIsNone(two['next_cursor'])
+
+        large = self.organize({**request, 'limit': 1, 'budget': 32000})
+        self.assertEqual([r['title'] for r in large['records']], ['Lattice sample'])
+        partial = self.organize({**request, 'limit': 2, 'budget': large['characters'] + 20})
+        self.assertEqual([r['title'] for r in partial['records']], ['Lattice sample'])
+        self.assertEqual(partial['skipped_for_budget'], 0)
+        self.assertEqual(partial['next_cursor'], 1)
+
+    def test_product_recall_conflict_search_requires_the_subject_in_both_languages(self):
+        self.assertEqual(self.call('init').returncode, 0)
+        ids = []
+        for title, content in (
+            ('星門現況', 'Observatory open until 7 pm.'),
+            ('星門替代規格', 'Observatory open until 8 pm.'),
+            ('港口衝突', 'Conflicts in the ferry schedule.'),
+            ('碼頭衝突', 'Conflicts in the ferry roster.'),
+        ):
+            saved = self.call('remember', '--project', 'Synthetic runtime', '--title', title,
+                              '--content', content, '--source', 'synthetic:runtime-skill/conflicts')
+            self.assertEqual(saved.returncode, 0, saved.stderr)
+            ids.append(re.search(r'star-[0-9a-f]{12}', saved.stdout).group())
+        for pivot in (0, 2):
+            link = self.call('relate', '--project', 'Synthetic runtime', '--from', ids[pivot],
+                             '--to', ids[pivot + 1], '--relation', 'contradicts')
+            self.assertEqual(link.returncode, 0, link.stderr)
+        request = {'action': 'recall', 'strategy': 'product_v1', 'relationship_scope': 'conflicts',
+                   'budget': 16000}
+        for query, expected in [('observatory conflicts', ids[:2]), ('星門衝突', ids[:2]),
+                                ('conflicts', ids), ('衝突', ids)]:
+            with self.subTest(query=query):
+                result = self.organize({**request, 'query': query})
+                self.assertTrue(result['ok'], result)
+                self.assertEqual({row['id'] for row in result['records']}, set(expected))
+
+    def test_legacy_request_cache_is_compacted_even_if_body_mentions_reference_format(self):
+        reference_format = 'cosmos-classification-request-reference-v1'
+        self.assertEqual(self.call('init').returncode, 0)
+        request = {'action': 'save_draft', 'request_id': 'synthetic-cache-compatibility',
+                   'memory': {'title': 'Synthetic format reference',
+                              'content': reference_format, 'source': 'synthetic:runtime-skill/cache'}}
+        saved = self.organize(request)
+        self.assertTrue(saved['ok'], saved)
+        database = self.data / 'memory.sqlite3'
+        # Represent the older ledger on this new synthetic store only.
+        with closing(sqlite3.connect(database)) as connection:
+            with connection:
+                updated = connection.execute('UPDATE classification_request SET result=?', (json.dumps(saved),))
+                self.assertEqual(updated.rowcount, 1)
+            replay = self.organize(request)
+            self.assertTrue(replay['ok'], replay)
+            self.assertTrue(replay['idempotent_replay'])
+            self.assertEqual(replay['record']['id'], saved['record']['id'])
+            cached = connection.execute('SELECT result FROM classification_request').fetchone()[0]
+            self.assertEqual(json.loads(cached), {'format': reference_format, 'action': 'save_draft',
+                                                  'memory_id': saved['record']['id']})
 
     def test_fresh_installed_entry_manifest_and_store_binding_are_exact(self):
         mid = self.seed()

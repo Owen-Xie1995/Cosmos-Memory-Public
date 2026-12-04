@@ -53,6 +53,7 @@ GLOSSARY = {
 ENGLISH_STOP = frozenset('what was were our the a an and or to of for in on is are which when why how do does we can should must with without as from at be by this that has have had need needs now previous last decision decisions current plan version tasks'.split())
 CJK_STOP = ('上次','為什麼','为什么','請問','请问','目前','現在','现在','是否','可以','如何','哪些','哪一','我們','我们','先前','曾經','曾经','為何','为何','當作','作为','作為','需要','的','了','嗎','吗','是','與','与','和')
 GENERIC_BIGRAMS = frozenset(('資料','数据','記憶','记忆','決策','决策','內容','内容','保存','目前','方式','結果','结果'))
+CONFLICT_WORDS = re.compile(r'(?<![a-z0-9])(?:conflicts?|contradicts?|contradictions?)(?![a-z0-9])|矛盾|衝突|冲突')
 
 
 def normalized(value):
@@ -172,11 +173,9 @@ def recall(database, project, request):
         graph = version_graph(all_by_id, saved_links)
         eligible = {mid: row for mid, row in all_by_id.items() if all(tag in json.loads(row['tags']) for tag in filters)}
         conflict_ids = {mid for link in saved_links if link['relation'] == 'contradicts' for mid in (link['from_id'], link['to_id'])}
-        query_terms = features(query)
-        q_norm, q_latin, q_pairs, q_concepts = query_terms
-        conflict_only_words = frozenset(('conflict', 'conflicts', 'contradict', 'contradicts', 'contradiction', 'contradictions'))
-        conflict_only_cjk = frozenset(('矛盾', '衝突', '冲突'))
-        has_subject_terms = bool((q_latin - conflict_only_words) or (q_pairs - conflict_only_cjk) or q_concepts)
+        subject = CONFLICT_WORDS.sub(' ', normalized(query)).strip() if relationship_scope == 'conflicts' else query
+        query_terms = features(subject)
+        has_subject_terms = any(query_terms[1:])
         ranked = {}
         for mid, row in eligible.items():
             score, supported, evidence = lexical_score(query_terms, row)
@@ -218,7 +217,10 @@ def recall(database, project, request):
             'evidence_status': 'insufficient_evidence', 'insufficient_evidence': True,
             'delivery': 'Explicit glossary and lexical candidates; no semantic model, answer or truth guarantee.'}
         page = ranked_rows[cursor:cursor + limit]
-        def finish(records):
+        def finish(records, consumed):
+            offset = cursor + consumed
+            result['next_cursor'] = offset if consumed and offset < len(ranked_rows) else None
+            result['truncated'] = bool(result['skipped_for_budget'] or result['next_cursor'] is not None)
             ids = {r['id'] for r in records}
             result['records'] = records
             result['saved_relations'] = []
@@ -247,15 +249,17 @@ def recall(database, project, request):
             if analysis:
                 source['analysis_reference'] = {key: analysis.get(key) for key in ('proposal_id','status','analyzer','reviewed_at')}
             source.update(version_state=graph[mid]['state'], version_info=graph[mid], lexical_score=score, lexical_evidence=evidence)
-            finish([*selected, source])
+            finish([*selected, source], consumed + 1)
             if len(store.encoded(result)) <= budget:
                 selected.append(source)
-                consumed += 1
-            else:
-                result['skipped_for_budget'] = len(page) - consumed
+            elif selected:
+                # Give this candidate a fresh budget on the next page.
                 break
-        result['next_cursor'] = cursor + consumed if consumed > 0 and cursor + consumed < len(ranked_rows) else None
-        result['truncated'] = bool(result['skipped_for_budget'] or result['next_cursor'] is not None)
-        finish(selected)
+            else:
+                # This candidate exceeds the whole budget. Count it and
+                # advance so that later, smaller candidates remain reachable.
+                result['skipped_for_budget'] += 1
+            consumed += 1
+        finish(selected, consumed)
         store.require(len(store.encoded(result)) <= budget, 'BUDGET_TOO_SMALL')
         return result

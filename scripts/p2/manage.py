@@ -189,9 +189,7 @@ def verify_installed_skill(agents):
             "official_entry": "scripts/memory.py",
             "official_mcp": "scripts/core/mcp_runtime.py",
             "experimental_reliable_r1_available": False,
-            "frozen_research_entries": [
-                "scripts/frozen_memory.py", "scripts/core/mcp_server.py", "scripts/core/agent_memory.py",
-            ],
+            "frozen_research_entries": [],
             "frozen_installer_sha256": sha(source / "scripts/install_skill.py"),
             "frozen_cli_sha256": code_hashes["scripts/frozen_memory.py"],
             "database_included": False,

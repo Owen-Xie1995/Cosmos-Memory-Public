@@ -5,6 +5,30 @@ const test=require('node:test'),assert=require('node:assert/strict'),fs=require(
 const {createBridge}=require('../bridge.cjs');
 const PYTHON=process.env.COSMOS_TEST_PYTHON||'/Library/Frameworks/Python.framework/Versions/3.12/bin/python3.12';
 
+test('A post-start worker error still requires shutdown and a close receipt',async()=>{
+ const {EventEmitter}=require('node:events'),{runInNewContext}=require('node:vm');
+ const file=require.resolve('../bridge.cjs'),child=new EventEmitter(),module={exports:{}};
+ let closed=false,settled=false;
+ child.pid=123;child.stdout=new EventEmitter();child.stderr=new EventEmitter();
+ child.stdin=new EventEmitter();child.stdin.end=()=>{};
+ runInNewContext(fs.readFileSync(file,'utf8'),{
+  module,require:name=>name==='node:child_process'?{spawn:()=>child}:require(name),
+  Buffer,setTimeout,clearTimeout,process:{platform:'darwin',kill:()=>{}},
+ });
+ const worker=module.exports.runWorker({
+  python:'/synthetic/python',worker:'/synthetic/worker',command:'writer',payload:{},
+  cwd:'/synthetic',environment:{},onClose:()=>{closed=true;},
+ }).then(result=>{settled=true;return result;});
+ try{
+  child.emit('error',Error('synthetic process error'));
+  await new Promise(resolve=>setImmediate(resolve));
+  assert.equal(closed,false);assert.equal(settled,false);
+ }finally{child.emit('close',null,'SIGTERM');}
+ const result=await worker;
+ assert.equal(result.code,'CORE_PROCESS_ERROR');assert.equal(result.process.pid,123);
+ assert.equal(result.process.reaped,true);assert.equal(result.write_outcome,undefined);assert.equal(closed,true);
+});
+
 function fixture(t,mode='valid'){
  const root=fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(),'cosmos-r1-snapshot-contract-')));fs.chmodSync(root,0o700);
  const database=path.join(root,'memory.sqlite3');fs.writeFileSync(database,'synthetic contract bytes, not a real database');

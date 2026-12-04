@@ -31,7 +31,7 @@ function fixture({managed=true}={}){
  if(beforeBinding===undefined)delete process.env.COSMOS_MEMORY_BINDING;else process.env.COSMOS_MEMORY_BINDING=beforeBinding;
  let picked=[],importerFailure=false,notifications=0;const events=[],centers=[];
  const importer={async quiesce(){events.push('quiesce');return{ok:true};},async clearForReset(generation){events.push('clear:'+generation);return importerFailure?{ok:false,code:'SYNTHETIC_IMPORT_CACHE_BLOCKED'}:{ok:true};}};
- function create({bridge:chosenBridge=bridge}={}){const c=createMemoryCenterController({database,index,python:PY,worker:MANAGER,bridge:chosenBridge,stateDirectory,getImporter:()=>importer,dialog:{async showOpenDialog(){return{canceled:!picked.length,filePaths:picked};}},getWindow:()=>null,setMaintenance:value=>events.push('maintenance:'+value),onChange:()=>notifications++});centers.push(c);return c;}
+ function create({bridge:chosenBridge=bridge,activeImporter=importer}={}){const c=createMemoryCenterController({database,index,python:PY,worker:MANAGER,bridge:chosenBridge,stateDirectory,getImporter:()=>activeImporter,dialog:{async showOpenDialog(){return{canceled:!picked.length,filePaths:picked};}},getWindow:()=>null,setMaintenance:value=>events.push('maintenance:'+value),onChange:()=>notifications++});centers.push(c);return c;}
  async function close(){for(const c of centers)await c.shutdown();await bridge.shutdown();fs.rmSync(root,{recursive:true,force:true});}
  return{root,store,sources,stateDirectory,database,index,binding,bridge,ids,core,add,manager,create,events,close,setPicked:p=>picked=p,setImporterFailure:v=>importerFailure=v,notifications:()=>notifications};
 }
@@ -105,6 +105,30 @@ test('Unmanaged stores preserve legacy pipeline access but cannot reset; malform
 test('Fixed management paths reject active DB as derived index before any data transition',()=>{
  assert.throws(()=>createMemoryCenterController({database:'/synthetic/memory.sqlite3',index:'/synthetic/memory.sqlite3',python:'/fixed/python',worker:'/fixed/worker',stateDirectory:'/synthetic/state'}),/FIXED_MANAGEMENT_PATH_REQUIRED/);
  assert.throws(()=>createMemoryCenterController({database:'/synthetic/memory.sqlite3',index:'/elsewhere/index.sqlite3',python:'/fixed/python',worker:'/fixed/worker',stateDirectory:'/synthetic/state'}),/FIXED_MANAGEMENT_PATH_REQUIRED/);
+});
+
+test('A rejected request leaves current maintenance in the hands of its owner',async()=>{
+ const x=fixture();
+ let signalQuiescing,releaseQuiesce;
+ const quiescing=new Promise(resolve=>{signalQuiescing=resolve;});
+ const quiesceResult=new Promise(resolve=>{releaseQuiesce=resolve;});
+ const activeImporter={quiesce(){signalQuiescing();return quiesceResult;}};
+ let transition;
+ try{
+  const center=x.create({activeImporter});await center.initialize();
+  const preview=await center.preview({action:'reset'});assert.equal(preview.ok,true,preview.code);
+  transition=center.commit({previewId:preview.previewId,confirmation:'RESET'});
+  await quiescing;
+  assert.equal((await center.commit({})).code,'INVALID_MANAGEMENT_CONFIRMATION');
+  assert.equal(center.isBusy(),true);
+  assert.deepEqual(x.events,['maintenance:true']);
+ }finally{
+  releaseQuiesce({ok:false,code:'SYNTHETIC_QUIESCE_STOPPED'});
+  if(transition)await transition;
+  await x.close();
+ }
+ assert.equal((await transition).code,'SYNTHETIC_QUIESCE_STOPPED');
+ assert.deepEqual(x.events,['maintenance:true','maintenance:false']);
 });
 
 test('A concurrent GUI Reader is coordinated before the first actual pipeline call, without retrying a returned failed write',async()=>{

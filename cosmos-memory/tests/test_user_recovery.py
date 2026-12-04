@@ -1,4 +1,5 @@
 """User-store data-loss risks on private temporary synthetic directories only."""
+from contextlib import contextmanager
 import errno
 import hashlib
 import json
@@ -9,6 +10,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 SCRIPTS = ROOT / 'cosmos-memory/scripts'
@@ -138,6 +140,24 @@ class UserRecoveryTests(unittest.TestCase):
         self.assertEqual(recovery.inspect(self.db)['logical_sha256'],before['logical_sha256'])
         self.assertEqual(self.call('status')['backups'],[])
         self.assertTrue(self.call('recover',approved=True)['ok'])
+
+    def test_completed_backup_with_failed_lease_exit_requires_readback(self):
+        @contextmanager
+        def lease_with_failed_exit(database, **kwargs):
+            with user_exclusive_lease(database, **kwargs) as state:
+                yield state
+            error = OSError(errno.EIO, 'synthetic lease exit error')
+            error.lease_operation_completed = True
+            raise error
+
+        with patch.object(recovery, 'user_exclusive_lease', lease_with_failed_exit):
+            result = self.call('backup')
+        self.assertFalse(result['ok'])
+        self.assertEqual(result['write_outcome'], 'UNKNOWN')
+        self.assertFalse(result['retry_automatically'])
+        state = self.call('status')
+        self.assertEqual(state['phase'], 'READY')
+        self.assertEqual(len(state['backups']), 1)
 
     def test_two_processes_cannot_backup_or_restore_while_one_backup_holds_lease(self):
         backup=self.backup();preview=self.preview(backup)

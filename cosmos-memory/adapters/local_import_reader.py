@@ -62,7 +62,7 @@ def main():
             con.execute('PRAGMA trusted_schema=OFF')
             con.execute('PRAGMA busy_timeout=2000')
             con.execute('BEGIN')
-            require(con.execute('PRAGMA quick_check').fetchall() == [('ok',)])
+            require([row[0] for row in con.execute('PRAGMA quick_check')] == ['ok'])
             for name in ('memory', 'link'):
                 entry = con.execute('SELECT type FROM sqlite_master WHERE name=?', (name,)).fetchone()
                 require(entry is not None and entry[0] == 'table')
