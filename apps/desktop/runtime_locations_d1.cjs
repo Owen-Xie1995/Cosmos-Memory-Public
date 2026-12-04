@@ -5,7 +5,12 @@ const path = require('node:path');
 const crypto = require('node:crypto');
 const NAMESPACE = 'org.cosmos-memory.local-v1';
 const FORMAT = 'cosmos-local-shared-storage-v1';
-const BINDING_PATH = globalThis[Symbol.for('cosmos.user-runtime13')]?.bindingPath || JSON.parse(fs.readFileSync(path.join(__dirname, 'preview-instance.json'), 'utf8')).shared_binding;
+function defaultBindingPath() {
+  if (globalThis[Symbol.for('cosmos.user-runtime13')]?.bindingPath) return globalThis[Symbol.for('cosmos.user-runtime13')].bindingPath;
+  try { return JSON.parse(fs.readFileSync(path.join(__dirname, 'preview-instance.json'), 'utf8')).shared_binding; }
+  catch (_) { return null; }
+}
+const BINDING_PATH = defaultBindingPath();
 const own = process.getuid();
 const fail = code => { throw new Error(code); };
 const sha = bytes => crypto.createHash('sha256').update(bytes).digest('hex');
@@ -93,12 +98,22 @@ function openRuntimeLocations(appData, { createNew = false, bindingPath = BINDIN
   function appendObservation(value) {
     receipt();
     const p = path.join(paths.diagnostics, 'desktop-observations.jsonl');
+    const previous = path.join(paths.diagnostics, 'desktop-observations.previous.jsonl');
     const bytes = Buffer.from(JSON.stringify(value) + '\n');
     if (bytes.length > 65536) fail('DIAGNOSTIC_OUTPUT_LIMIT');
+    if (fs.existsSync(p)) {
+      const current = check(p, false);
+      if (current.size + bytes.length > 2 * 1024 * 1024) {
+        if (fs.existsSync(previous)) check(previous, false);
+        fs.renameSync(p, previous);
+        const dir = fs.openSync(paths.diagnostics, 'r');
+        try { fs.fsyncSync(dir); } finally { fs.closeSync(dir); }
+      }
+    }
     const fd = fs.openSync(p, fs.constants.O_WRONLY | fs.constants.O_APPEND | fs.constants.O_CREAT | fs.constants.O_NOFOLLOW, 0o600);
     try {
       const s = fs.fstatSync(fd);
-      if (!s.isFile() || s.uid !== own || s.nlink !== 1 || (s.mode & 0o077) || s.size + bytes.length > 32 * 1024 * 1024) fail('UNSAFE_DIAGNOSTIC_FILE');
+      if (!s.isFile() || s.uid !== own || s.nlink !== 1 || (s.mode & 0o077) || s.size + bytes.length > 8 * 1024 * 1024) fail('UNSAFE_DIAGNOSTIC_FILE');
       fs.writeFileSync(fd, bytes); fs.fsyncSync(fd);
     } finally { fs.closeSync(fd); }
   }

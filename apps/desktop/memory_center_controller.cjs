@@ -9,7 +9,7 @@ const error=e=>({ok:false,code:/^[A-Z0-9_]{1,80}$/.test(e.message)?e.message:'ME
 const exact=(v,allowed,required=[])=>v&&typeof v==='object'&&!Array.isArray(v)&&Object.keys(v).every(k=>allowed.includes(k))&&required.every(k=>Object.hasOwn(v,k));
 function createMemoryCenterController({database,index,python,worker,bridge,dialog,getWindow,stateDirectory,getImporter=()=>null,canOperate=()=>true,setMaintenance=()=>{},onChange=()=>{},onUnknown=()=>{},databaseReader,modelAdapter=null,recordClassification=null}){
  if(![database,python,worker,stateDirectory].every(v=>typeof v==='string'&&path.isAbsolute(v))||(index&&(typeof index!=='string'||!path.isAbsolute(index)||index===database||path.dirname(index)!==path.dirname(database))))fail('FIXED_MANAGEMENT_PATH_REQUIRED');
- let generation='legacy',pipeline=null,busy=false,closed=false,managed=null,cleanupPending=null,transitionError=null;
+ let generation='legacy',generationEpoch=0,pipeline=null,busy=false,closed=false,managed=null,cleanupPending=null,transitionError=null;
  const approvals=new Map();
  const transitionFile=path.join(stateDirectory,'memory-center-transition-v1.json');
  function readTransition(){
@@ -61,7 +61,10 @@ function createMemoryCenterController({database,index,python,worker,bridge,dialo
  }
  async function status(){
   if(busy)return {ok:true,management:{enabled:managed?.enabled===true,synthetic_only:managed?.synthetic===true,phase:'BUSY',generation,counts:null},permissions:FLAGS};
-  const r=await manager('status');managed=r;
+  const epoch=generationEpoch;
+  const r=await manager('status');
+  if(busy||epoch!==generationEpoch)return {ok:true,management:{enabled:managed?.enabled===true,synthetic_only:managed?.synthetic===true,phase:'BUSY',generation,counts:null},permissions:FLAGS};
+  managed=r;
   if(r.ok&&r.enabled===true&&String(r.generation)!==generation&&!cleanupPending)transitionError='STORE_GENERATION_CHANGED_RECONCILIATION_REQUIRED';
   const m=r.ok?r:{enabled:false,phase:'UNAVAILABLE',counts:null,backups:[]};
   return {ok:true,code:transitionError||r.code,management:{...m,synthetic_only:m.synthetic===true,requires_recovery:m.recovery_required===true||!!cleanupPending||!!transitionError,derived_state_pending:!!cleanupPending||!!transitionError,scope_label:'目前作用中的隔離開發記憶庫；來源原件與歷史封存不在清除範圍'},permissions:FLAGS};
@@ -95,7 +98,9 @@ function createMemoryCenterController({database,index,python,worker,bridge,dialo
  }
  function archiveIndexes(){
   const targets=[...new Set([index,path.join(path.dirname(database),'unused-index.sqlite3'),path.join(path.dirname(database),'unbuilt-sidecar.sqlite3')].filter(Boolean))];
-  const folder=path.join(path.dirname(database),'.cosmos-management','derived-state');
+  const managementDir=path.join(path.dirname(database),'.cosmos-management');
+  if(!fs.existsSync(managementDir)||fs.lstatSync(managementDir).isSymbolicLink())fail('INDEX_ARCHIVE_PATH_UNSAFE');
+  const folder=path.join(managementDir,'derived-state');
   if(!fs.existsSync(folder))fs.mkdirSync(folder,{mode:0o700});
   const folderStat=fs.lstatSync(folder);if(!folderStat.isDirectory()||folderStat.isSymbolicLink())fail('INDEX_ARCHIVE_PATH_UNSAFE');
   const archive=path.join(folder,Date.now()+'-'+crypto.randomUUID());fs.mkdirSync(archive,{mode:0o700});
@@ -129,6 +134,7 @@ function createMemoryCenterController({database,index,python,worker,bridge,dialo
     else fail('NO_RECOVERY_REQUIRED');
    }else result=await manager('commit',{previewId:request.previewId,confirmed:true});
    if(!result.ok)return result;
+   generationEpoch++;
    generation=String(result.generation??generation);managed={...managed,...result,phase:'READY',generation,recovery_required:false};
    // Generation is already durable in the DB controller. A crash here leaves
    // old import files tagged with the prior generation; startup archives them.

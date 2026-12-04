@@ -75,3 +75,25 @@ test('Dense version graphs retain data while GPU links and decorative volumes st
   assert.ok(scene.fibers.length/8<=180*24);
   t.diagnostic('2,000-node scene preparation: '+elapsed.toFixed(2)+' ms (local measurement, not a frame-rate guarantee)');
 });
+
+test('Keyboard camera pitch is clamped to [-1.4, 1.4] and Workbench tolerates malformed localStorage',async()=>{
+  globals();
+  const listeners={};
+  const c={...canvas(),addEventListener(name,fn){listeners[name]=fn;}};
+  const [{Universe}]=await Promise.all([import(moduleURL('universe.js'))]);
+  const u=new Universe(c,()=>{});
+  for(let i=0;i<30;i++)listeners.keydown({key:'ArrowUp',preventDefault(){}});
+  assert.ok(u.pitch>=-1.4&&u.pitch<=1.4);
+  for(let i=0;i<60;i++)listeners.keydown({key:'ArrowDown',preventDefault(){}});
+  assert.ok(u.pitch>=-1.4&&u.pitch<=1.4);
+  const prevStorage=global.localStorage;
+  global.localStorage={getItem:()=>'{"not":"an-array"}'};
+  try{
+    const {pathToFileURL}=require('node:url');
+    const {Workbench}=await import(pathToFileURL(path.resolve(__dirname,'../renderer/workbench.js')).href);
+    const wb=new Workbench({replaceChildren(){}},{});
+    assert.equal(wb.dismissed.size,0);
+  }finally{
+    if(prevStorage===undefined)delete global.localStorage;else global.localStorage=prevStorage;
+  }
+});

@@ -7,7 +7,7 @@
     },
     "apps/desktop/bridge.cjs": {
       "scope": "desktop",
-      "sha256": "7531e8387690f4e2e425e7f31d8dd54a95fe1d5cf03f7ed8795bf64e38d3bce3"
+      "sha256": "60212e062ee48fb004094718bb31bc1f0c6b95fcc3256a960930e80617b4f3d6"
     },
     "apps/desktop/classification_corrections.cjs": {
       "scope": "desktop",
@@ -19,19 +19,19 @@
     },
     "apps/desktop/developer_diagnostics.cjs": {
       "scope": "desktop",
-      "sha256": "a1f3614b6b1bbbf0f921b1ecfc5c43e499f8863c035cb21d4ccd4f2ee40e0af8"
+      "sha256": "29c80925882edb6d713cf5e2e849ac7d504891dedd0016c8eb5f3281dca12578"
     },
     "apps/desktop/import_manager.cjs": {
       "scope": "desktop",
-      "sha256": "109efe7328e805e1a0f2e4a084b37b3021412a517ae2ee90197f0c48a0f282f0"
+      "sha256": "a29061ee613f9a80d44631f60f9cec9bc6e5b15afcb1cf102612251028281b5a"
     },
     "apps/desktop/knowledge_pipeline.cjs": {
       "scope": "desktop",
-      "sha256": "0c42b79653d38d9441f1d90ab259294de849295aa3e463bd3c953290466e93a7"
+      "sha256": "d7654b259bc2f4c034311ec40bd504c89dfa3740b78e5f95e8bc5fedd6cd40b4"
     },
     "apps/desktop/local_model_adapter.cjs": {
       "scope": "desktop",
-      "sha256": "23dc08d040abfdfe6cc6c74e61da10caaf2b6d5396782a971452e7dfa46e9e17"
+      "sha256": "7fcbaa3d296b71db15f731c9d0c6577fbb05a99dbd002c4bb41007ba80d9e65e"
     },
     "apps/desktop/local_model_inventory.cjs": {
       "scope": "desktop",
@@ -39,11 +39,11 @@
     },
     "apps/desktop/main.cjs": {
       "scope": "desktop",
-      "sha256": "0f3a56dc6dcebbcb3d6eb7c422387427d74abd64789157727e58a59f9b55cdbc"
+      "sha256": "716f7dc675ffd1de1c2b09b8d9b73e01f82b3eb8c5fc9b2d8098f92ec6814b11"
     },
     "apps/desktop/memory_center_controller.cjs": {
       "scope": "desktop",
-      "sha256": "61a80925c058c4c5a2459c949110097fb62ab49425e6568402042369176d5dc1"
+      "sha256": "99ea673ad39090c402f094dfb0a6238742a79abfba5fb20d87ade42be35ee932"
     },
     "apps/desktop/memory_changes.cjs": {
       "scope": "desktop",
@@ -51,7 +51,7 @@
     },
     "apps/desktop/native_model_providers.cjs": {
       "scope": "desktop",
-      "sha256": "b28c2a9bd0d1c735726fb6379312ce7fcafb6b434fe3500e0041b64e0d31ecdc"
+      "sha256": "7413918ecfd3e2664712010cd948297d33be7ccca3992cdc0e06cd7cd1d39f40"
     },
     "apps/desktop/onboarding_preload.cjs": {
       "scope": "desktop",
@@ -59,11 +59,11 @@
     },
     "apps/desktop/organizer.cjs": {
       "scope": "desktop",
-      "sha256": "e68fd14c4c8fd5c6a39767d087176a98fa4108a5844c63e4ab5c0a30c961785f"
+      "sha256": "0555bc958d24f0bd849a601a4b0e003173cd47ad34c9a027daa331de36e6fc82"
     },
     "apps/desktop/package.json": {
       "scope": "desktop",
-      "sha256": "1ff29b93b47323d6ef84bfb30b4cf1efd80b2af91ca863037b06aff26e7d1213"
+      "sha256": "36e63fc682ff74e5b5f9cbad84686f182b587113b4cda1d9437e5062d5721c0b"
     },
     "apps/desktop/preload.cjs": {
       "scope": "desktop",
@@ -71,15 +71,15 @@
     },
     "apps/desktop/renderer/app.js": {
       "scope": "desktop",
-      "sha256": "f677f31cb51fbffa16a0aa6261c148a0933d79bcf733d7325fa458f0f38fe579"
+      "sha256": "a86078a5e8f590d689480a5d4a48150a9b90ca122fd64959c673b2f219af5fbd"
     },
     "apps/desktop/renderer/client_setup.js": {
       "scope": "desktop",
-      "sha256": "e9bc672eaea37179a02c5dec5d9dc3bf0745fb43a12b8a38521738188112cb3e"
+      "sha256": "a2a0793b60db38ba2a1497ba0ff99d91839739032763a694df178a91a4ed6706"
     },
     "apps/desktop/renderer/index.html": {
       "scope": "desktop",
-      "sha256": "440ff8b079f04e38070e7047f449e712b9f62f7072a698db4c4152895b545c30"
+      "sha256": "638b832bd5d96da3eea5699880a31ba50551c8252441cc5b82078cd2292dcc85"
     },
     "apps/desktop/renderer/knowledge_suggestions.js": {
       "scope": "desktop",
@@ -107,7 +107,7 @@
     },
     "apps/desktop/renderer/onboarding.js": {
       "scope": "desktop",
-      "sha256": "fba172652f7594dc3715176e74512b0ed441b4cf716e337930a9c01a8bb0d85f"
+      "sha256": "59b144273c9408427fb96a0c34aeaf5da27a7ad08f6ac780dcb73f091fdc4f98"
     },
     "apps/desktop/renderer/organizer.js": {
       "scope": "desktop",
@@ -131,7 +131,7 @@
     },
     "apps/desktop/renderer/universe.js": {
       "scope": "desktop",
-      "sha256": "afa3caf528cf1337cd5f659dd25b2b9d5e875ec88ed48364dbf912c48c1eda38"
+      "sha256": "4ab9606a74d75e37b071df2f575f483b85c118b2552c2d23671f8d8d312484ed"
     },
     "apps/desktop/renderer/universe_labels.js": {
       "scope": "desktop",
@@ -139,7 +139,7 @@
     },
     "apps/desktop/renderer/universe_webgl.js": {
       "scope": "desktop",
-      "sha256": "7d21afefef90c90f8da043d8cf2b3ac9ca3ea3ef14300d5c73742a596637c2c4"
+      "sha256": "3b0796df5da43f168571b5a53574f8afd0fac5e816617955f57b79c9cde44a25"
     },
     "apps/desktop/renderer/user_settings.js": {
       "scope": "desktop",
@@ -151,19 +151,19 @@
     },
     "apps/desktop/renderer/workbench.js": {
       "scope": "desktop",
-      "sha256": "ad6c5744d5490009346f0360e2222cfaf804f9e5da68ce454ead9dcf58f482c9"
+      "sha256": "dc27833d71d2a0594904943234df088e19a3d51bc921da1223424c984a44e4aa"
     },
     "apps/desktop/runtime_locations_d1.cjs": {
       "scope": "desktop",
-      "sha256": "ee6026d983fb1da0ab65508559f8947a017f2134879a6e1383104287b4247d55"
+      "sha256": "abc05484597cd8efe2298b9b5c3b6062465b2a76e72f607274ebd485b220cf6c"
     },
     "apps/desktop/shared_store_selection.cjs": {
       "scope": "desktop",
-      "sha256": "4d7b7d8c1729ff63ef8c0a1d2b861267386e87fafb31b4ca3c7ea5eae0b66b25"
+      "sha256": "26deef43a5b78d22e839b24206ee1adb97d1b0e9b55d0cae58d22a60cb846306"
     },
     "apps/desktop/user_main.cjs": {
       "scope": "desktop",
-      "sha256": "1e17d8346ec9984e2e663f82c7f269ef1631d94cb7a0e485d106500f939c5533"
+      "sha256": "9dbfd30c6fd1b2e2b43e757a5dff275771396d207046fab2dd2b4d40acc01892"
     },
     "apps/desktop/user_outcome_inspection.cjs": {
       "scope": "desktop",
@@ -171,7 +171,7 @@
     },
     "apps/desktop/user_runtime.cjs": {
       "scope": "desktop",
-      "sha256": "18d3eeea6713505e225fea75fcd8b567e1784394b0e56431d82001ca9880ee55"
+      "sha256": "674f2b02793ee683e4eb797aa6f0734f9b3dfa9afd216f82fdd70584e86dd608"
     },
     "cosmos-memory/adapters/agent_memory.py": {
       "scope": "core",

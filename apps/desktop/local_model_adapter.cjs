@@ -50,7 +50,7 @@ function validateRequest(input){
  return {value:JSON.parse(JSON.stringify(input)),sources,memories};
 }
 function labels(value){
- if(!exact(value,['domains','topics','subtopics','project'],['domains','topics','subtopics'])||!list(value.domains,4)||!list(value.topics,6)||!list(value.subtopics,6)||[...value.domains,...value.topics,...value.subtopics].some(x=>!text(x,48)||/[,\r\n]/.test(x))||('project'in value&&!text(value.project,160)))fail('MODEL_CLASSIFICATION_INVALID');
+ if(!exact(value,['domains','topics','subtopics','project'],['domains','topics','subtopics'])||!list(value.domains,4)||!list(value.topics,6)||!list(value.subtopics,6)||[...value.domains,...value.topics,...value.subtopics].some(x=>!text(x,48)||/[\x00-\x1f,]/.test(x))||('project'in value&&(!text(value.project,160)||/[\x00-\x1f]/.test(value.project))))fail('MODEL_CLASSIFICATION_INVALID');
  return JSON.parse(JSON.stringify(value));
 }
 function span(container,start,end,quote){
@@ -134,7 +134,7 @@ function createLocalModelAdapter({provider=null,authorize=async()=>false,onState
    signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)stop('MODEL_CANCELLED');
    timeout=setTimeout(()=>stop('MODEL_TIMEOUT'),caps.timeoutMs);
    for(const [stream,which]of [[child.stdout,'stdout'],[child.stderr,'stderr']])stream.on('data',chunk=>{const bytes=Buffer.from(chunk);if(which==='stdout'){outCount+=bytes.length;outHash.update(bytes);if(outCount<=caps.stdoutBytes)out.push(bytes);if(outCount>caps.stdoutBytes)stop('MODEL_STDOUT_LIMIT');}else{errCount+=bytes.length;errHash.update(bytes);if(errCount<=caps.stderrBytes)err.push(bytes);if(errCount>caps.stderrBytes)stop('MODEL_STDERR_LIMIT');}});
-   child.once('error',()=>{reason=reason||'MODEL_PROCESS_START_FAILED';});
+   child.once('error',()=>{reason=reason||'MODEL_PROCESS_START_FAILED';finish(true);});
    child.once('close',(code,sig)=>{exitCode=code;exitSignal=sig;finish(true);});
    child.stdin.on('error',()=>{if(!reason)stop('MODEL_INPUT_PIPE_FAILED');});child.stdin.end(payload);
   });

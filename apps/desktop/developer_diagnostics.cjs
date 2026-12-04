@@ -20,8 +20,9 @@ function readObservationTail(directory){
   if(!before.isFile()||before.isSymbolicLink()||before.nlink!==1||before.size>8*1024*1024||(before.mode&0o077)||before.uid!==process.getuid())throw Error('DIAGNOSTIC_LOG_UNSAFE');
   fd=fs.openSync(filename,fs.constants.O_RDONLY|fs.constants.O_NOFOLLOW);const stat=fs.fstatSync(fd);
   if(stat.dev!==before.dev||stat.ino!==before.ino)throw Error('DIAGNOSTIC_LOG_CHANGED');
-  const size=Math.min(64*1024,stat.size),start=stat.size-size,buffer=Buffer.alloc(size);fs.readSync(fd,buffer,0,size,start);
-  let lines=buffer.toString('utf8').split('\n');if(start)lines.shift();
+  const size=Math.min(64*1024,stat.size),start=stat.size-size,buffer=Buffer.alloc(size);
+  const bytesRead=size?fs.readSync(fd,buffer,0,size,start):0;
+  let lines=buffer.subarray(0,bytesRead).toString('utf8').split('\n');if(start)lines.shift();
   const records=lines.filter(Boolean).map(line=>{try{return clean(JSON.parse(line));}catch{return null;}}).filter(Boolean);
   return {available:true,source:'desktop-observations',scope:'metadata only; no content, credentials or arbitrary files',limit:40,truncated:start>0||records.length>40,entries:records.slice(-40)};
  }catch(error){return {available:false,code:error.code==='ENOENT'?'DIAGNOSTIC_LOG_NOT_CREATED':/^[A-Z0-9_]+$/.test(error.message)?error.message:'DIAGNOSTIC_LOG_UNAVAILABLE',entries:[]};}

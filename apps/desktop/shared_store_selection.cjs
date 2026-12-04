@@ -15,8 +15,9 @@ function durable(filename,value){
  const dir=fs.openSync(path.dirname(filename),'r');try{fs.fsyncSync(dir);}finally{fs.closeSync(dir);}
 }
 function createSharedStoreSelection({bindingPath,workspace,python,healthWorker=path.join(workspace,'cosmos-memory/adapters/store_health.py'),dialog,getWindow=()=>null,stateDirectory,canOperate=()=>true,onApply=()=>{},onUnknown=()=>{},inspect,userStore=false}={}){
- const directory=path.join(stateDirectory,'shared-store-selections');fs.mkdirSync(directory,{recursive:true,mode:0o700});
- for(let p=directory;;p=path.dirname(p)){if(fs.lstatSync(p).isSymbolicLink())fail('STORE_SELECTION_STATE_UNSAFE');if(p===path.dirname(p))break;}
+ const directory=path.join(stateDirectory,'shared-store-selections');
+ for(let p=directory;;p=path.dirname(p)){try{if(fs.lstatSync(p).isSymbolicLink())fail('STORE_SELECTION_STATE_UNSAFE');}catch(e){if(e.code!=='ENOENT')throw e;}if(p===path.dirname(p))break;}
+ fs.mkdirSync(directory,{recursive:true,mode:0o700});
  if((fs.statSync(directory).mode&0o077)||fs.statSync(directory).uid!==process.getuid())fail('STORE_SELECTION_STATE_UNSAFE');
  const selections=new Map(),pending=path.join(directory,'pending.json');let busy=false,blocked=fs.existsSync(pending);
  function binding(){const bytes=regular(bindingPath),value=JSON.parse(bytes);if(value.format!=='cosmos-daily-binding-v1'||!path.isAbsolute(value.database)||!path.isAbsolute(value.python))fail('BINDING_INVALID');return {bytes,value,digest:hash(bytes)};}
@@ -34,6 +35,7 @@ function createSharedStoreSelection({bindingPath,workspace,python,healthWorker=p
    if(operation==='cancel'){selections.delete(request.token);return {ok:true,code:'STORE_SELECTION_CANCELLED'};}
    if(blocked)fail('STORE_SELECTION_OUTCOME_UNKNOWN');if(busy||!canOperate())fail('BUSY');
    if(operation==='pick'){
+    for(const [k,v]of selections)if(Date.now()>v.expires)selections.delete(k);
     const result=await dialog.showOpenDialog(getWindow(),{title:userStore?'選擇已建立且明確授權的 Cosmos 私人記憶庫':'選擇已授權的合成記憶庫',properties:['openFile'],filters:[{name:'Cosmos SQLite',extensions:['sqlite3','sqlite','db']}]});
     if(result.canceled||result.filePaths?.length!==1)return {ok:true,code:'CANCELLED'};
     const filename=result.filePaths[0];if(!path.isAbsolute(filename))fail('EXPLICIT_DATABASE_REQUIRED');

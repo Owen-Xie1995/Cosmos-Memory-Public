@@ -304,9 +304,10 @@ export function attachWebGLUniverse(universe,gpuCanvas=null) {
     labelContext.fillText(zh?`${scene.visible.length} 顯示節點 · ${scene.shownLinks.length} / ${universe.links.length} 已存關係 · 示意布局`:
       `${scene.visible.length} visible nodes · ${scene.shownLinks.length} / ${universe.links.length} stored links · illustrative layout`,15,H-48);
   };
+  const isHidden=()=>Boolean(parent.hidden||parent.closest?.('[hidden]'));
   const gpuDraw=now=>{
     if(!active||!gl||!resources){originalDraw(now);return;}
-    if(!universe.width||!universe.height||parent.hidden)return;
+    if(!universe.width||!universe.height||isHidden())return;
     if(flight){
       const progress=universe.motion?Math.min(1,Math.max(0,(now-flight.began)/flight.duration)):1,
         eased=progress*progress*(3-2*progress);
@@ -373,7 +374,7 @@ export function attachWebGLUniverse(universe,gpuCanvas=null) {
   // Bounded animation only while visible; low resource/reduced motion is static.
   const heartbeat=setInterval(()=>{
     if(active&&universe.nodes.length&&universe.motion&&universe.quality!=='low'&&
-       !document.hidden&&!parent.hidden){const now=performance.now();if(now-lastAmbient>=(universe.nodes.length>500?100:50)){lastAmbient=now;universe.invalidate();}}
+       !document.hidden&&!isHidden()){const now=performance.now();if(now-lastAmbient>=(universe.nodes.length>500?100:50)){lastAmbient=now;universe.invalidate();}}
   },50);
   return {
     get active(){return active;},get mode(){return mode;},

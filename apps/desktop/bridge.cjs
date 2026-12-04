@@ -71,10 +71,30 @@ function limitedEnvironment(home) {
     TRANSFORMERS_OFFLINE: '1', DO_NOT_TRACK: '1' };
 }
 
+function signalChild(child, sig) {
+  if (!child) return;
+  if (process.platform !== 'win32' && child.pid) {
+    try { process.kill(-child.pid, sig); return; } catch (error) { if (error.code === 'ESRCH') return; }
+  }
+  try { child.kill(sig); } catch (_) {}
+}
+
 function runWorker({ python, worker, command, payload, cwd, environment, limits = LIMITS, onSpawn = () => {}, onClose = () => {} }) {
   return new Promise(resolve => {
+    let input;
+    try {
+      input = Buffer.from(JSON.stringify(payload) + '\n', 'utf8');
+    } catch (_) {
+      resolve({ ok: false, code: 'INVALID_OPERATION', write_outcome: 'NOT_WRITTEN' });
+      return;
+    }
+    if (input.length > 128 * 1024) {
+      resolve({ ok: false, code: 'INPUT_LIMIT', write_outcome: 'NOT_WRITTEN' });
+      return;
+    }
     let child, timer, killTimer, reapTimer, stopped = null, output = [], errors = [], outBytes = 0, errBytes = 0;
-    let settled = false;
+    let settled = false, closed = false;
+    const notifyClose = () => { if (!closed && child) { closed = true; onClose(child); } };
     const finish = result => {
       if (settled) return;
       settled = true;
@@ -84,17 +104,17 @@ function runWorker({ python, worker, command, payload, cwd, environment, limits 
     const stop = reason => {
       if (stopped) return;
       stopped = reason;
-      child.kill('SIGTERM');
+      signalChild(child, 'SIGTERM');
       killTimer = setTimeout(() => {
-        child.kill('SIGKILL');
+        signalChild(child, 'SIGKILL');
         reapTimer = setTimeout(() => finish({ ok: false, code: 'CLEANUP_INCOMPLETE', process: { pid: child.pid, reaped: false } }), 1000);
       }, 4000);
     };
     try {
       child = spawn(python, ['-I', '-S', '-B', worker, command], {
-        cwd, env: environment, shell: false, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
+        cwd, env: environment, shell: false, detached: process.platform !== 'win32', stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true,
       });
-    } catch (_) { finish({ ok: false, code: 'PROCESS_START_FAILED' }); return; }
+    } catch (_) { finish({ ok: false, code: 'PROCESS_START_FAILED', write_outcome: 'NOT_WRITTEN' }); return; }
     const processId = child.pid || null;
     onSpawn(child);
     timer = setTimeout(() => stop('PROCESS_TIMEOUT'), limits.timeoutMs);
@@ -108,13 +128,14 @@ function runWorker({ python, worker, command, payload, cwd, environment, limits 
       if (errBytes > limits.stderrBytes) { stop('ERROR_OUTPUT_LIMIT'); return; }
       errors.push(chunk);
     });
-    child.on('error', () => finish({ ok: false, code: 'PROCESS_START_FAILED', process: { pid: processId, reaped: true } }));
+    child.on('error', () => {
+      notifyClose();
+      finish({ ok: false, code: 'PROCESS_START_FAILED', write_outcome: 'NOT_WRITTEN', process: { pid: processId, reaped: true } });
+    });
     child.stdin.on('error', () => {});
-    const input = Buffer.from(JSON.stringify(payload) + '\n', 'utf8');
-    if (input.length > 128 * 1024) { child.stdin.end(); stop('INPUT_LIMIT'); }
-    else child.stdin.end(input);
+    child.stdin.end(input);
     child.on('close', (exitCode, signal) => {
-      onClose(child);
+      notifyClose();
       const process = { pid: processId, exitCode, signal, reaped: true, stdoutBytes: outBytes, stderrBytes: errBytes };
       if (stopped) { finish({ ok: false, code: stopped, process }); return; }
       if (errBytes || ![0, 10].includes(exitCode) || signal) { finish({ ok: false, code: 'CORE_PROCESS_REJECTED', process }); return; }
@@ -293,14 +314,14 @@ function createBridge({ root, database, python, worker, cwd, limits = LIMITS }) 
   async function shutdown() {
     closing = true; pending = null;
     const pendingChildren = [...children];
-    for (const child of pendingChildren) child.kill('SIGTERM');
+    for (const child of pendingChildren) signalChild(child, 'SIGTERM');
     await new Promise(resolve => {
       if (!children.size) { resolve(); return; }
       const started = Date.now();
       const interval = setInterval(() => {
         if (!children.size) { clearInterval(interval); resolve(); }
         else if (Date.now() - started >= 4000) {
-          for (const child of children) child.kill('SIGKILL');
+          for (const child of children) signalChild(child, 'SIGKILL');
           clearInterval(interval);
           setTimeout(resolve, 1000);
         }

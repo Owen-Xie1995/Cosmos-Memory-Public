@@ -76,9 +76,9 @@
           <details><summary id="diagnostic-ledger-label">來源、版本與分類帳本</summary><pre id="developer-ledger"></pre></details>
           <section class="developer-connection"><h3 id="connection-config-heading">目前專案的 MCP 連接設定</h3><textarea id="connection-config-text" rows="8" readonly aria-label="MCP connection configuration"></textarea><button id="copy-connection-config" type="button" disabled>複製連接設定</button></section>
           <details><summary id="diagnostic-trace-label">此頁工作階段 Trace</summary><pre id="developer-trace"></pre></details>
-          <details><summary id="synthetic-test-heading">合成資料測試入口</summary><p id="synthetic-test-copy"></p><pre>npm --prefix apps/desktop test
-python3 -m unittest discover -s cosmos-memory/tests -p test_local12_shared_flow.py
-python3 scripts/prepare_gui_test_runtime.py --help</pre></details>
+          <details><summary id="synthetic-test-heading">合成資料測試入口</summary><p id="synthetic-test-copy"></p><pre>./scripts/test_product.sh
+python3 -I -S -B scripts/verify_public_source.py
+python3 -I -S -B scripts/test_source_skill.py</pre></details>
         </section>
       </div>
       <div id="universe-view" class="view universe-view"><div class="universe-heading"><span class="eyebrow" data-i18n="liveSource"></span><h2 data-i18n="universeHeading"></h2><p data-i18n="layoutMeaning"></p><p class="status-legend" data-i18n="statusLegend"></p><p id="renderer-status" class="renderer-status" role="status"></p></div><div class="universe-scene"><canvas id="universe-gpu" aria-hidden="true"></canvas><canvas id="universe" tabindex="0" role="img"></canvas><div id="universe-empty" class="universe-empty"><h3 data-i18n="emptyHeading"></h3><p data-i18n="emptyIntro"></p></div><p id="universe-search-empty" class="search-empty" role="status" hidden data-i18n="searchEmpty"></p></div><div class="canvas-controls"><button id="zoom-in" aria-label="Zoom in">+</button><button id="zoom-out" aria-label="Zoom out">−</button><button id="clear-version-chain" data-i18n="allNetwork" hidden></button><button id="reset-camera" data-i18n="resetCamera"></button><label class="renderer-mode"><span data-i18n="rendererMode"></span><select id="render-mode"><option value="auto" data-i18n="rendererAuto"></option><option value="webgl" data-i18n="rendererWebGL"></option><option value="canvas" data-i18n="rendererCanvas"></option></select></label><label class="motion"><input id="reduce-motion" type="checkbox" checked><span data-i18n="reduceMotion"></span></label></div><p class="canvas-hint" data-i18n="canvasHint"></p></div>

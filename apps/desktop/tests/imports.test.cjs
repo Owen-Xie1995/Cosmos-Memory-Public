@@ -46,3 +46,22 @@ test('SQLite import progress counts rows and preserved links and skips the whole
   preview=await m.importExistingPreview();result=await m.importExistingCommit(preview.import_preview.token);assert.equal(result.imported,0);assert.equal(x.calls.length,3);status=m.autoStatus();assert.equal(status.progress.skipped,3);assert.equal(status.progress.processed,3);
  }finally{m.shutdown();}
 });
+
+test('autoEnable stays blocked after UNKNOWN and SQLite commit rejects post-preview symlink swap',async()=>{
+ const crypto=require('node:crypto'),x=setup(),folder=path.join(x.source,'auto');fs.mkdirSync(folder);const note=path.join(folder,'note.md');fs.writeFileSync(note,'Synthetic note.');
+ const m=createImportManager(x.options);
+ try{
+  x.pick(folder);const picked=await m.autoPick({project:'Guard'});assert.equal(picked.ok,true);
+  m.stopUnknown();
+  const enabled=await m.autoEnable(picked.token);assert.equal(enabled.ok,false);assert.equal(enabled.code,'IMPORT_WRITES_BLOCKED');
+ }finally{m.shutdown();}
+ const x2=setup(),db=path.join(x2.source,'swap.sqlite3'),other=path.join(x2.source,'other.sqlite3');
+ fs.writeFileSync(db,'synthetic-bytes');fs.writeFileSync(other,'synthetic-bytes');x2.pick(db);
+ const m2=createImportManager({...x2.options,databaseReader:async()=>({rows:[{id:'old-1',galaxy:'Swap',kind:'fact',title:'T',content:'C',source:'synthetic://swap/1',tags:['t']}],links:[],source_sha256:crypto.createHash('sha256').update(fs.readFileSync(db)).digest('hex')})});
+ try{
+  const preview=await m2.importExistingPreview();assert.equal(preview.ok,true);
+  fs.unlinkSync(db);fs.symlinkSync(other,db);
+  const res=await m2.importExistingCommit(preview.import_preview.token);assert.equal(res.ok,false);assert.equal(res.code,'SOURCE_SYMLINK_REJECTED');
+  assert.equal(x2.calls.length,0);
+ }finally{m2.shutdown();}
+});

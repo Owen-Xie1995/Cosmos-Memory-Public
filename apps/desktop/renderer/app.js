@@ -254,10 +254,11 @@ async function disableAuto(){if(busy)return;try{setBusy(true);const result=await
 async function commit(){
  if(!pending||!$('approval-check').checked||busy||uncertainWrite||pending.sourceChanged)return;
  const operation=pending,previousWriter=lastWrite?.writer_pid;const importPoll=['import','importExisting'].includes(operation.action)?setInterval(()=>refreshAutoStatus(),500):null;pending=null;$('approval-dialog').close();setBusy(true);status('busy');
+ let operationOK=false;
  try{
   let result;if(operation.action==='import')result=await optionalAPI('importCommit',operation.token);else if(operation.action==='importExisting')result=await optionalAPI('importExistingCommit',operation.token);else if(operation.action==='autoEnable')result=await optionalAPI('autoEnable',operation.token);else result=await window.cosmos.commit({previewId:operation.previewId});
-  const operationOK=result?.ok===true;
-  if(operationOK&&!result.state){const snapshot=await window.cosmos.refresh();result={...snapshot,last_write:result.last_write||snapshot.last_write};}
+  operationOK=result?.ok===true;
+  if(operationOK&&!result.state){const warning=result.classification_cache_warning;const snapshot=await window.cosmos.refresh();result={...snapshot,last_write:result.last_write||snapshot.last_write,...(warning?{classification_cache_warning:warning}:{})};}
   publicState(result);const write=result?.last_write||result?.state?.last_write,wrote=write?.action===operation.action&&(result?.ok||(write.writer_pid&&write.writer_pid!==previousWriter));
   if(wrote&&operation.action==='add'&&write.memory_id){if(operation.revisionParent)revisionParents.set(write.memory_id,operation.revisionParent.id);revisionParent=null;}
   if(wrote&&operation.action==='confirm'&&revisionParents.has(write.memory_id)){relationSuggestion={fromId:write.memory_id,toId:revisionParents.get(write.memory_id),needsPrefill:true};revisionParents.delete(write.memory_id);}
@@ -266,7 +267,7 @@ async function commit(){
   render();
   if(result?.ok){status({add:'savedDraft',classify:'classified',confirm:'confirmed',relate:'related',delete:'deleted',import:'imported',importExisting:'imported',autoEnable:'autoEnabled'}[operation.action]||'refreshed',result.code,'ok');if(operation.action==='add')$('write-panel').open=false;if(operation.action==='autoEnable')await refreshAutoStatus();if(result.classification_cache_warning)status('classificationCacheWarning',result.classification_cache_warning,'warn');}
   else if(['import','importExisting','autoEnable'].includes(operation.action)&&!operationOK)failedFeature(result);else status(result?.write_outcome==='UNKNOWN'?'writeUnknown':operationOK||lastWrite?.writer_pid&&lastWrite.writer_pid!==previousWriter?'writeSavedReadBlocked':'failed',result?.code||'OPERATION_REJECTED','warn');
- }catch{uncertainWrite=true;readStale=!!state.snapshot_id;render();status('writeUnknown','BRIDGE_ERROR','warn');}finally{if(importPoll)clearInterval(importPoll);await refreshAutoStatus();setBusy(false);renderRefreshState();}
+ }catch{if(operationOK){readStale=!!state.snapshot_id;render();status('writeSavedReadBlocked','READBACK_ERROR','warn');}else{uncertainWrite=true;readStale=!!state.snapshot_id;render();status('writeUnknown','BRIDGE_ERROR','warn');}}finally{if(importPoll)clearInterval(importPoll);await refreshAutoStatus();setBusy(false);renderRefreshState();}
 }
 async function refresh(initial=false){
  if(busy||pending){changeQueued=true;renderRefreshState();return;}changeQueued=false;setBusy(true);renderRefreshState();status('loading');
@@ -315,7 +316,7 @@ if(typeof window.cosmos?.onChanged==='function')window.cosmos.onChanged(onChange
 try{const lang=localStorage.getItem('cosmos-language');if(['zh-TW','en'].includes(lang))language=lang;const choice=localStorage.getItem('cosmos-reduced-motion');$('reduce-motion').checked=choice===null?matchMedia('(prefers-reduced-motion: reduce)').matches:choice==='true';universe.setReducedMotion($('reduce-motion').checked);}catch{}
 applyLanguage();setView(viewModes.mode==='developer'?'manage':'memories');refresh(true);refreshAutoStatus();mountUserSettings(window.cosmos);
 
-window.addEventListener('beforeunload',()=>{memoryCenter.dispose();memoryOrganizer.dispose();clientSetup.dispose();managementJourney.dispose();viewModes.dispose();clearInterval(pipelineTimer);});
+window.addEventListener('beforeunload',()=>{gpu.dispose();stopPlayback();clearTimeout(searchTimer);clearTimeout(changeTimer);memoryCenter.dispose();memoryOrganizer.dispose();clientSetup.dispose();managementJourney.dispose();viewModes.dispose();clearInterval(pipelineTimer);});
 
 window.addEventListener('cosmos-user-store-ready',()=>{TEXT['zh-TW'].localBadge='本機記憶';TEXT.en.localBadge='Local memory';for(const badge of document.querySelectorAll('[data-i18n="localBadge"]'))badge.textContent=t('localBadge');});
 

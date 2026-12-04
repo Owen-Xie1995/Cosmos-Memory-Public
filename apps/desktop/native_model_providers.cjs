@@ -21,7 +21,10 @@ function endpoint(value){
 function jsonHTTP(origin,route,{method='GET',body,signal,timeoutMs=1500,maxBytes=262144}={}){
  return new Promise((resolve,reject)=>{
   if(signal?.aborted){reject(Error('MODEL_CANCELLED'));return;}
-  const url=new URL(route,endpoint(origin)),data=body===undefined?null:Buffer.from(JSON.stringify(body));
+  if(typeof route!=='string'||!route.startsWith('/')||route.startsWith('//')){reject(Error('LOCAL_ENDPOINT_INVALID'));return;}
+  const safeOrigin=endpoint(origin);
+  const url=new URL(route,safeOrigin),data=body===undefined?null:Buffer.from(JSON.stringify(body));
+  if(url.origin!==safeOrigin){reject(Error('LOCAL_LOOPBACK_ENDPOINT_REQUIRED'));return;}
   if(data&&data.length>524288){reject(Error('MODEL_INPUT_LIMIT'));return;}
   let done=false,timer,req;
   const end=(error,value)=>{if(done)return;done=true;clearTimeout(timer);signal?.removeEventListener('abort',abort);if(error)reject(error);else resolve(value);};
@@ -31,7 +34,7 @@ function jsonHTTP(origin,route,{method='GET',body,signal,timeoutMs=1500,maxBytes
    if(res.statusCode!==200){res.resume();end(Error(res.statusCode>=300&&res.statusCode<400?'LOCAL_REDIRECT_REJECTED':'LOCAL_HTTP_'+res.statusCode));return;}
    const chunks=[];let size=0;res.on('data',b=>{size+=b.length;if(size>maxBytes){res.destroy();req.destroy();end(Error('MODEL_OUTPUT_LIMIT'));}else chunks.push(b);});
    res.on('error',()=>end(Error('LOCAL_RESPONSE_FAILED')));
-   res.on('end',()=>{try{end(null,JSON.parse(Buffer.concat(chunks).toString('utf8')));}catch{end(Error('LOCAL_RESPONSE_JSON_INVALID'));}});
+   res.on('end',()=>{if(!res.complete){end(Error('LOCAL_RESPONSE_FAILED'));return;}try{end(null,JSON.parse(Buffer.concat(chunks).toString('utf8')));}catch{end(Error('LOCAL_RESPONSE_JSON_INVALID'));}});
   });
   req.on('error',e=>end(Error(e.code==='ECONNREFUSED'?'LOCAL_SERVICE_NOT_RUNNING':'LOCAL_SERVICE_UNREACHABLE')));
   signal?.addEventListener('abort',abort,{once:true});timer=setTimeout(()=>{req.destroy();end(Error('MODEL_TIMEOUT'));},timeoutMs);
@@ -58,13 +61,13 @@ function modelRequest(request){
 function normalizeSourceAnalysis(parsed,request,digest){
  // Legacy local.9 protocol remains accepted and validated without rewriting.
  if(parsed?.format===FORMATS.response)return parsed;
- if(!obj(parsed)||Object.keys(parsed).some(k=>!['format','request_digest','memories','classifications','relations'].includes(k))||parsed.format!=='cosmos-source-analysis-v1'||(parsed.request_digest!==undefined&&parsed.request_digest!==digest)||!Array.isArray(parsed.memories)||parsed.memories.length>100||!Array.isArray(parsed.relations)||parsed.relations.length>100)fail('MODEL_RESPONSE_INVALID');
+ if(!obj(parsed)||Object.keys(parsed).some(k=>!['format','request_digest','memories','classifications','relations'].includes(k))||parsed.format!=='cosmos-source-analysis-v1'||(parsed.request_digest!==undefined&&parsed.request_digest!==digest)||!Array.isArray(parsed.memories)||parsed.memories.length>100||!Array.isArray(parsed.relations)||parsed.relations.length>100||(parsed.classifications!==undefined&&(!Array.isArray(parsed.classifications)||parsed.classifications.length>100)))fail('MODEL_RESPONSE_INVALID');
  const sources=new Map(request.value.sources.map((s,i)=>['source-'+(i+1),s])),memories=new Map(request.value.memories.map((m,i)=>['memory-'+(i+1),m])),extracted=new Map();
  const sourceOf=ref=>sources.get(ref)||request.sources.get(ref),memoryOf=ref=>memories.get(ref)||request.memories.get(ref);
- const extractions=parsed.memories.map(x=>{const s=sourceOf(x?.source_ref||x?.source_id);if(!s||!text(x.ref,100)||memoryOf(x.ref)||extracted.has(x.ref))fail('MODEL_EXTRACTION_SOURCE_UNKNOWN');const span=quotedSpan(s.text,x.quote);const value={id:x.ref,source_id:s.id,...span,content:x.quote,title:x.title,kind:x.kind,classification:labelsForModel(x.classification)};extracted.set(x.ref,value);return value;});
+ const extractions=parsed.memories.map(x=>{if(!obj(x))fail('MODEL_RESPONSE_INVALID');const s=sourceOf(x.source_ref||x.source_id);if(!s||!text(x.ref,100)||memoryOf(x.ref)||extracted.has(x.ref))fail('MODEL_EXTRACTION_SOURCE_UNKNOWN');const span=quotedSpan(s.text,x.quote);const value={id:x.ref,source_id:s.id,...span,content:x.quote,title:x.title,kind:x.kind,classification:labelsForModel(x.classification)};extracted.set(x.ref,value);return value;});
  const resolve=ref=>extracted.has(ref)?ref:memoryOf(ref)?.id||ref;
- const classifications=(parsed.classifications||[]).map(x=>{const m=memoryOf(x?.memory_ref||x?.memory_id);if(!m)fail('MODEL_CLASSIFICATION_TARGET_INVALID');return {memory_id:m.id,row_version:m.row_version,kind:x.kind,classification:labelsForModel(x.classification)};});
- const relationships=parsed.relations.map(x=>({from_ref:resolve(x.from_ref),to_ref:resolve(x.to_ref),relation:x.relation,reason:x.reason,evidence:(x.evidence||[]).map(e=>{const s=sourceOf(e.source_ref||e.source_id);if(s)return {source_id:s.id,...quotedSpan(s.text,e.quote),quote:e.quote};const m=memoryOf(e.memory_ref||e.memory_id);if(!m)fail('MODEL_EVIDENCE_SOURCE_INVALID');return {memory_id:m.id,row_version:m.row_version,...quotedSpan(m.content,e.quote),quote:e.quote};})}));
+ const classifications=(parsed.classifications||[]).map(x=>{if(!obj(x))fail('MODEL_CLASSIFICATION_TARGET_INVALID');const m=memoryOf(x.memory_ref||x.memory_id);if(!m)fail('MODEL_CLASSIFICATION_TARGET_INVALID');return {memory_id:m.id,row_version:m.row_version,kind:x.kind,classification:labelsForModel(x.classification)};});
+ const relationships=parsed.relations.map(x=>{if(!obj(x)||(x.evidence!==undefined&&!Array.isArray(x.evidence)))fail('MODEL_RELATIONSHIP_INVALID');return {from_ref:resolve(x.from_ref),to_ref:resolve(x.to_ref),relation:x.relation,reason:x.reason,evidence:(x.evidence||[]).map(e=>{if(!obj(e))fail('MODEL_EVIDENCE_INVALID');const s=sourceOf(e.source_ref||e.source_id);if(s)return {source_id:s.id,...quotedSpan(s.text,e.quote),quote:e.quote};const m=memoryOf(e.memory_ref||e.memory_id);if(!m)fail('MODEL_EVIDENCE_SOURCE_INVALID');return {memory_id:m.id,row_version:m.row_version,...quotedSpan(m.content,e.quote),quote:e.quote};})};});
  return {format:FORMATS.response,request_digest:digest,extractions,classifications,relationships};
 }
 function normalizeMemoryAnalysis(parsed,request,digest){
@@ -86,15 +89,17 @@ function createNativeModelProviders({endpoints=DEFAULTS,timeoutMs=60000,onState=
  function changed(next,error=null){phase=next;lastError=error;try{onState(status());}catch{}}
  const rejected=(code,used=false)=>({ok:false,code,model_used:used,permissions:FLAGS});
  async function discover(){
-  if(closed)return rejected('MODEL_ADAPTER_CLOSED');if(busy)return rejected('MODEL_BUSY');
-  runtimes=await Promise.all(Object.keys(origins).map(async id=>{const base={id,label:labels[id],endpoint:origins[id],available:false,reason:null,models:[]};try{
-   const data=await jsonHTTP(origins[id],id==='ollama'?'/api/tags':'/v1/models',{timeoutMs:1500});
-   const entries=id==='ollama'?data.models:data.data;if(!Array.isArray(entries)||entries.length>500)fail('LOCAL_MODEL_LIST_INVALID');
-   base.models=entries.map(m=>{const model=id==='ollama'?(m.name||m.model):m.id;if(!text(model,160))fail('LOCAL_MODEL_LIST_INVALID');const kind=metadataKind(model,m.details||m);return {id:model,name:model,kind,usable:kind!=='embedding_or_qa',version:typeof m.digest==='string'?m.digest.slice(0,120):String(m.created||m.modified_at||'service-advertised').slice(0,120)};});
-   base.models=[...new Map(base.models.map(m=>[m.id,m])).values()];base.available=base.models.some(m=>m.usable);base.reason=base.available?null:base.models.length?'NO_GENERATIVE_MODELS':'NO_INSTALLED_MODELS';
-  }catch(e){base.reason=/^[A-Z0-9_]+$/.test(e.message)?e.message:'LOCAL_DISCOVERY_FAILED';}return base;}));
-  if(selected&&(!selectedModel()||selectedModel().usable===false)){selected=null;changed('not_configured','SELECTED_MODEL_UNAVAILABLE');}
-  return {ok:true,code:'LOCAL_RUNTIMES_DISCOVERED',runtimes:clone(runtimes),selected:clone(selected)};
+  if(closed)return rejected('MODEL_ADAPTER_CLOSED');if(busy)return rejected('MODEL_BUSY');busy=true;
+  try{
+   runtimes=await Promise.all(Object.keys(origins).map(async id=>{const base={id,label:labels[id],endpoint:origins[id],available:false,reason:null,models:[]};try{
+    const data=await jsonHTTP(origins[id],id==='ollama'?'/api/tags':'/v1/models',{timeoutMs:1500});
+    const entries=id==='ollama'?data.models:data.data;if(!Array.isArray(entries)||entries.length>500)fail('LOCAL_MODEL_LIST_INVALID');
+    base.models=entries.map(m=>{const model=id==='ollama'?(m.name||m.model):m.id;if(!text(model,160))fail('LOCAL_MODEL_LIST_INVALID');const kind=metadataKind(model,m.details||m);return {id:model,name:model,kind,usable:kind!=='embedding_or_qa',version:typeof m.digest==='string'?m.digest.slice(0,120):String(m.created||m.modified_at||'service-advertised').slice(0,120)};});
+    base.models=[...new Map(base.models.map(m=>[m.id,m])).values()];base.available=base.models.some(m=>m.usable);base.reason=base.available?null:base.models.length?'NO_GENERATIVE_MODELS':'NO_INSTALLED_MODELS';
+   }catch(e){base.reason=/^[A-Z0-9_]+$/.test(e.message)?e.message:'LOCAL_DISCOVERY_FAILED';}return base;}));
+   if(selected&&(!selectedModel()||selectedModel().usable===false)){selected=null;changed('not_configured','SELECTED_MODEL_UNAVAILABLE');}
+   return {ok:true,code:'LOCAL_RUNTIMES_DISCOVERED',runtimes:clone(runtimes),selected:clone(selected)};
+  }finally{busy=false;}
  }
  async function inventory(){const discovered=await discover();if(!discovered.ok)return discovered;return inventoryLocalModels({...inventoryOptions,runtimes:discovered.runtimes});}
  function configureRuntime(value){
@@ -119,10 +124,10 @@ function createNativeModelProviders({endpoints=DEFAULTS,timeoutMs=60000,onState=
   }finally{active=null;signal?.removeEventListener('abort',abort);}
  }
  async function analyze(input,{consent,signal}={}){
-  if(closed)return rejected('MODEL_ADAPTER_CLOSED');if(busy)return rejected('MODEL_BUSY');if(!status().configured)return rejected('MODEL_NOT_CONFIGURED');busy=true;modelUsed=false;modelAttempted=false;
-  try{const request=validateRequest(input),digest=requestDigest(request.value);if(!validConsent(consent,request.value,status()))fail('MODEL_APPROVAL_REQUIRED');
+  if(closed)return rejected('MODEL_ADAPTER_CLOSED');if(busy)return rejected('MODEL_BUSY');const s=status();if(!s.configured)return rejected('MODEL_NOT_CONFIGURED');busy=true;modelUsed=false;modelAttempted=false;
+  try{const request=validateRequest(input),digest=requestDigest(request.value);if(!validConsent(consent,request.value,s))fail('MODEL_APPROVAL_REQUIRED');
    const parsed=await chat({format:'cosmos-local-model-input-v1',request_digest:digest,instructions:'Use the short source-N and memory-N refs attached to the inputs. Return exact source quotes, not character offsets or hashes; the adapter binds versions and calculates offsets. Each quote must occur exactly once in its source. Do not summarize an extraction quote. Preserve supported relation direction; supersedes points from newer to older.',required_response_shape:{format:'cosmos-source-analysis-v1',memories:[{ref:'m1',source_ref:'source-1',quote:'exact unique source text',title:'short sourced title',kind:'fact|decision|task|hypothesis',classification:{domain:'label',topic:'label',subtopic:'label'}}],classifications:[{memory_ref:'memory-1',kind:'fact|decision|task|hypothesis',classification:{domain:'label',topic:'label',subtopic:'label'}}],relations:[{from_ref:'m1',to_ref:'m2',relation:'related|supports|contradicts|depends_on|supersedes',reason:'source-based explanation',evidence:[{source_ref:'source-1',quote:'exact unique source text'}]}]},request:modelRequest(request)},{signal});
-   const normalized=normalizeSourceAnalysis(parsed,request,digest),proposals=validateResponse(normalized,request,digest);changed('completed');return {ok:true,code:'LOCAL_MODEL_PROPOSALS_READY',model_used:true,proposals,analysis:{runtime:selected.runtime,model:selected.model,request_digest:digest},permissions:FLAGS};
+   const normalized=normalizeSourceAnalysis(parsed,request,digest),proposals=validateResponse(normalized,request,digest);changed('completed');return {ok:true,code:'LOCAL_MODEL_PROPOSALS_READY',model_used:true,proposals,analysis:{runtime:s.provider.id,model:s.provider.model,request_digest:digest},permissions:FLAGS};
   }catch(e){const code=/^[A-Z0-9_]+$/.test(e.message)?e.message:'MODEL_ANALYSIS_FAILED';changed(code==='MODEL_CANCELLED'?'cancelled':'failed',code);return rejected(code,modelUsed);}finally{busy=false;}
  }
  async function classifyMemories(nodes,{approved=false,signal}={}){

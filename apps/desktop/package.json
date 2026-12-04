@@ -3,6 +3,7 @@
   "productName": "Cosmos Memory",
   "version": "0.3.0-local.13-r1",
   "private": true,
+  "type": "module",
   "description": "Your memories. Your models. Your control.",
   "main": "user_main.cjs",
   "scripts": {

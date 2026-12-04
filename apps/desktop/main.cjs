@@ -115,6 +115,8 @@ const bridge = createBridge({ root: sharedRoot, database: sharedDatabase, galaxy
 let window;
 let quitting = false;
 let maintenance = false;
+let userStoreBusy = false;
+let backupBusy = false;
 let memoryCenter = null;
 let organizer = null;
 let clientConnections = null;
@@ -200,14 +202,14 @@ async function desktopAction(action, payload) {
     catch (_) {
       desktopWriteHold = true;
       result = { ...result, diagnostics_persisted: false, further_writes_blocked: true };
-      dialog.showMessageBox(window, { type: 'warning', title: 'Cosmos Memory Local',
+      if (window && !window.isDestroyed()) dialog.showMessageBox(window, { type: 'warning', title: 'Cosmos Memory Local',
         message: '操作回執如下，但診斷紀錄未保存；後續寫入已停止。\nOperation receipt retained, diagnostics unavailable; further writes blocked.' });
     }
     return result;
   } catch (error) {
     if (observed) {
       desktopWriteHold = true;
-      dialog.showMessageBox(window, { type: 'warning', title: 'Cosmos Memory Local',
+      if (window && !window.isDestroyed()) dialog.showMessageBox(window, { type: 'warning', title: 'Cosmos Memory Local',
         message: '操作回執已保留，但定位紀錄未保存；後續寫入已停止，請勿重送。\nOperation receipt retained, storage receipt unavailable; further writes blocked. Do not resend.' });
       return { ...observed, installation_receipt_persisted: false, further_writes_blocked: true };
     }
@@ -217,32 +219,32 @@ async function desktopAction(action, payload) {
 }
 
 function validSender(event) {
-  return window && event.sender === window.webContents &&
-    event.senderFrame === window.webContents.mainFrame && event.senderFrame.url === indexURL;
+  return Boolean(window && !window.isDestroyed() && event.sender === window.webContents &&
+    event.senderFrame && event.senderFrame === window.webContents.mainFrame && event.senderFrame.url === indexURL);
 }
 
 function registerIPC() {
-  let userStoreBusy=false;
   ipcMain.handle('cosmos:inspect-write-outcome',async(event,...args)=>{
     if(!validSender(event)||args.length)return {ok:false,code:'IPC_REJECTED'};
-    if(maintenance||userStoreBusy||reviewed||bridge.isBusy?.()||importer?.isBusy()||organizer?.isBusy()||memoryCenter?.isPipelineBusy?.())return {ok:false,code:'BUSY',readonly:true,hold_released:false};
+    if(maintenance||userStoreBusy||backupBusy||sharedStore?.isBusy?.()||reviewed||bridge.isBusy?.()||importer?.isBusy()||organizer?.isBusy()||memoryCenter?.isBusy?.()||memoryCenter?.isPipelineBusy?.())return {ok:false,code:'BUSY',readonly:true,hold_released:false};
     return require('./user_outcome_inspection.cjs').inspectWriteOutcome({storage,readSnapshot:()=>bridge.refresh(),writeHold:desktopWriteHold});
   });
   ipcMain.handle('cosmos:user-store',async(event,request)=>{
     if(!validSender(event)||!userContext||!request||typeof request!=='object'||Array.isArray(request))return {ok:false,code:'USER_STORE_UNAVAILABLE'};
     if(Object.keys(request).some(k=>!['action','backup_id','backup_ids','important','preview_id','approved'].includes(k))||!['status','backup','backup_inventory','mark_backup','preview_cleanup','preview_restore','restore','recover'].includes(request.action))return {ok:false,code:'INVALID_USER_STORE_REQUEST'};
     if(userStoreBusy)return {ok:false,code:'BUSY'};
-    if(request.action!=='status'&&(maintenance||organizer?.isBusy()||memoryCenter?.isPipelineBusy?.()||importer?.isBusy()||reviewed||bridge.isBusy?.()))return {ok:false,code:'BUSY'};
+    const mutating=request.action!=='status';
+    if(mutating&&(maintenance||backupBusy||sharedStore?.isBusy?.()||organizer?.isBusy()||memoryCenter?.isBusy?.()||memoryCenter?.isPipelineBusy?.()||importer?.isBusy()||reviewed||bridge.isBusy?.()))return {ok:false,code:'BUSY'};
     if(['backup','mark_backup','preview_restore','restore'].includes(request.action))try{storage.guard(true);}catch(e){return {ok:false,code:/^[A-Z0-9_]{1,100}$/.test(e.message)?e.message:'USER_STORE_WRITE_STOPPED',write_state:storage.readWriteHold?.().write_state||'UNKNOWN',further_writes_blocked:true};}
     userStoreBusy=true;
-    if(request.action!=='status')maintenance=true;
+    if(mutating)maintenance=true;
     try{
       const result=await userContext.invoke({action:'recovery',database:sharedDatabase,request:{...request,expected_generation:userContext.storeBinding.generation}});
       if(result.write_outcome==='UNKNOWN'){desktopWriteHold=true;try{storage.markUncertain();}catch{};}
       if(result.ok&&request.action==='restore'){setTimeout(()=>{app.relaunch();app.quit();},1000);}
       const writeState=storage.readWriteHold?.().write_state||'READY';
       return {...result,write_state:writeState,further_writes_blocked:writeState==='UNKNOWN',location:sharedDatabase,first_project:userContext.firstProject,privacy:{encrypted:false,external_ai_requires_selection_and_approval:true,cooperative_permissions_not_os_isolation:true},...(request.action==='restore'&&result.ok?{restart_required:true}:{})};
-    }finally{userStoreBusy=false;maintenance=false;}
+    }finally{userStoreBusy=false;if(mutating)maintenance=false;}
   });
   ipcMain.handle('cosmos:developer-diagnostics',(event,...args)=>{
     if(!validSender(event)||args.length)return {ok:false,code:'IPC_REJECTED',permissions:FLAGS};
@@ -261,7 +263,7 @@ function registerIPC() {
   ipcMain.handle('cosmos:client-connections',async(event,request)=>{
     if(!validSender(event)||!request||typeof request!=='object'||Array.isArray(request))return {ok:false,code:'IPC_REJECTED'};
     if(!runtimeLayoutValid||!clientConnections)return {ok:false,code:'RUNTIME_LAYOUT_UNAVAILABLE'};
-    if(['apply','restore'].includes(request.action)&&(maintenance||desktopWriteHold||organizer?.isBusy()||memoryCenter?.isPipelineBusy?.()||importer?.isBusy()||reviewed))return {ok:false,code:'BUSY'};
+    if(['apply','restore'].includes(request.action)&&(maintenance||userStoreBusy||backupBusy||sharedStore?.isBusy?.()||desktopWriteHold||organizer?.isBusy()||memoryCenter?.isBusy?.()||memoryCenter?.isPipelineBusy?.()||importer?.isBusy()||reviewed))return {ok:false,code:'BUSY'};
     return clientConnections.action(request);
   });
   ipcMain.handle('cosmos:shared-store',async(event,request)=>{
@@ -282,7 +284,7 @@ function registerIPC() {
     ipcMain.handle(channel, (event, ...payload) => {
       if (!validSender(event) || payload.length !== args) return { ok: false, code: 'IPC_REJECTED', permissions: FLAGS };
       if (!runtimeLayoutValid) return { ok: false, code: 'RUNTIME_LAYOUT_UNAVAILABLE', permissions: FLAGS };
-      if ((importer?.isBusy() || memoryCenter?.isBusy() || memoryCenter?.isPipelineBusy?.() || organizer?.isBusy()) && ['preview','commit'].includes(action)) return {ok:false,code:'BUSY',permissions:FLAGS};
+      if ((userStoreBusy || backupBusy || sharedStore?.isBusy?.() || importer?.isBusy() || memoryCenter?.isBusy() || memoryCenter?.isPipelineBusy?.() || organizer?.isBusy()) && ['preview','commit'].includes(action)) return {ok:false,code:'BUSY',permissions:FLAGS};
       return desktopAction(action, payload);
     });
   }
@@ -306,10 +308,9 @@ function registerIPC() {
     if(!runtimeLayoutValid||!memoryCenter)return {ok:false,code:'RUNTIME_LAYOUT_UNAVAILABLE',permissions:FLAGS};
     try{storage.guard(['commit','start','control'].includes(method));return await memoryCenter[method](...payload);}catch(e){return {ok:false,code:/^[A-Z0-9_]{1,80}$/.test(e.message)?e.message:'STORAGE_UNAVAILABLE',permissions:FLAGS};}
   });
-  let backupBusy=false;
   ipcMain.handle('cosmos:backup',async(event,...args)=>{
     if(!validSender(event)||args.length)return {ok:false,code:'IPC_REJECTED',permissions:FLAGS};
-    if(backupBusy||maintenance||organizer?.isBusy()||memoryCenter?.isBusy()||memoryCenter?.isPipelineBusy?.()||importer?.isBusy()||reviewed)return {ok:false,code:'BUSY',permissions:FLAGS};
+    if(backupBusy||userStoreBusy||sharedStore?.isBusy?.()||maintenance||organizer?.isBusy()||memoryCenter?.isBusy()||memoryCenter?.isPipelineBusy?.()||importer?.isBusy()||reviewed||bridge.isBusy?.())return {ok:false,code:'BUSY',permissions:FLAGS};
     backupBusy=true;
     try{
       if(desktopWriteHold)return {ok:false,code:'WRITE_OUTCOME_UNKNOWN',further_writes_blocked:true};
@@ -348,28 +349,30 @@ app.whenReady().then(async () => {
   memoryCenter=createMemoryCenterController({database:sharedDatabase,index:storage.binding.index,python,
     worker:userContext?path.join(fixedWorkspace,'cosmos-memory/adapters/user_management_adapter.py'):(packaged?path.join(process.resourcesPath,'core/cosmos-memory/adapters/memory_store_manager.py'):path.join(ownRoot,'cosmos-memory/adapters/memory_store_manager.py')),
     bridge,dialog,getWindow:()=>window,stateDirectory:storage.paths.diagnostics,getImporter:()=>importer,modelAdapter:providers,
-    canOperate:()=>!organizer?.isBusy()&&!desktopWriteHold&&!quitting&&(!reviewed||Date.now()>reviewed.expiresAt),
+    canOperate:()=>!userStoreBusy&&!backupBusy&&!sharedStore?.isBusy?.()&&!organizer?.isBusy()&&!desktopWriteHold&&!quitting&&(!reviewed||Date.now()>reviewed.expiresAt),
     setMaintenance:value=>{maintenance=value;if(value)reviewed=null;},onChange:sourceChanged,onUnknown,databaseReader,
     recordClassification:entry=>organizer?organizer.recordClassification(entry):Promise.resolve({ok:false,code:'ORGANIZER_NOT_READY'})});
   await memoryCenter.initialize();
   organizer=createOrganizer({python,database:sharedDatabase,appName:instance.app_name,workspace:packaged?path.join(process.resourcesPath,'core'):ownRoot,
     adapter:packaged?path.join(process.resourcesPath,'core/cosmos-memory/adapters/agent_memory_runtime.py'):path.join(ownRoot,'cosmos-memory/adapters/agent_memory_runtime.py'),
     providers,storeBinding:userContext?.storeBinding||null,guard:writing=>storage.guard(writing),onChange:sourceChanged,onUnknown,
-    canWrite:()=>!maintenance&&!desktopWriteHold&&!quitting&&!memoryCenter.isPipelineBusy?.()&&!importer?.isBusy()&&(!reviewed||Date.now()>reviewed.expiresAt)});
-  clientConnections=createClientConnections({python:storage.binding.python,database:sharedDatabase,
+    canWrite:()=>!maintenance&&!userStoreBusy&&!backupBusy&&!sharedStore?.isBusy?.()&&!desktopWriteHold&&!quitting&&!memoryCenter.isBusy?.()&&!memoryCenter.isPipelineBusy?.()&&!importer?.isBusy()&&(!reviewed||Date.now()>reviewed.expiresAt)});
+  clientConnections=createClientConnections({python,database:sharedDatabase,
     ...(userContext?{serverName:'cosmos_memory'}:{}),
     ...(syntheticDemo?{home:path.join(fixedWorkspace,'.demo-client-home')}:{}),
     server:path.join(fixedWorkspace,'cosmos-memory/adapters/mcp_runtime.py'),
     workspace:fixedWorkspace,stateDirectory:path.join(userContext?userContext.control.root:fixedWorkspace,'connection-setup'),verification:nativeClientVerification,
     checkStore:async()=>{
-      const result=await memoryCenter.status();if(!userContext)return {...result,database:sharedDatabase};
+      const result=await memoryCenter.status();
+      const healthy=result.ok&&!result.management?.requires_recovery&&(result.management?.enabled!==true||result.management?.phase==='READY');
+      if(!userContext)return {...result,ok:healthy&&result.management?.phase!=='UNAVAILABLE',database:sharedDatabase};
       return {...result,ok:result.ok&&!result.management?.requires_recovery&&result.management?.phase==='READY',database:sharedDatabase,private_user_store:true,synthetic:false,
         store_binding:{store_id:userContext.storeId,generation:Number(result.management?.generation)}};
     }});
   sharedStore=createSharedStoreSelection({bindingPath:BINDING_PATH,workspace:fixedWorkspace,python,dialog,getWindow:()=>window,
     ...(userContext?{userStore:true,healthWorker:path.join(fixedWorkspace,'cosmos-memory/adapters/user_store_health.py')}:{}),
     stateDirectory:storage.paths.diagnostics,
-    canOperate:()=>!maintenance&&!desktopWriteHold&&!quitting&&!memoryCenter.isBlocked?.()&&!memoryCenter.isPipelineBusy?.()&&!organizer?.isBusy()&&!importer?.isBusy()&&!reviewed,
+    canOperate:()=>!maintenance&&!userStoreBusy&&!backupBusy&&!desktopWriteHold&&!quitting&&!memoryCenter.isBlocked?.()&&!memoryCenter.isBusy?.()&&!memoryCenter.isPipelineBusy?.()&&!organizer?.isBusy()&&!importer?.isBusy()&&!reviewed,
     onUnknown,onApply:target=>{
       if(userContext){
         if(!target?.user_store_mode||typeof target.store_id!=='string')throw Error('USER_STORE_SELECTION_INVALID');
@@ -379,7 +382,7 @@ app.whenReady().then(async () => {
     }});
   importer = createImportManager({dialog,getWindow:()=>window,bridge,stateDirectory:storage.paths.diagnostics,
     storeGeneration:memoryCenter.generation(),
-    canWrite:()=>!organizer?.isBusy()&&!maintenance&&!memoryCenter.isBlocked?.()&&!desktopWriteHold&&!quitting&&(!reviewed||Date.now()>reviewed.expiresAt),onChange:sourceChanged,onUnknown,databaseReader});
+    canWrite:()=>!userStoreBusy&&!backupBusy&&!sharedStore?.isBusy?.()&&!organizer?.isBusy()&&!maintenance&&!memoryCenter.isBlocked?.()&&!memoryCenter.isBusy?.()&&!desktopWriteHold&&!quitting&&(!reviewed||Date.now()>reviewed.expiresAt),onChange:sourceChanged,onUnknown,databaseReader});
   registerIPC();
   window = new BrowserWindow({ width: 1440, height: 950, minWidth: 860, minHeight: 600,
     backgroundColor: '#111421', title: userContext?'Cosmos Memory — 本機記憶':'Cosmos Memory — 隔離開發記憶', show: false,
