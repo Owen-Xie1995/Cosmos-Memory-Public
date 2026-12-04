@@ -46,7 +46,7 @@ def install(destination, data_dir=None):
         if path.is_symlink():
             raise ValueError('Unexpected alias in fresh install; installation stopped')
         if path.is_file():
-            files.append({'path': str(path.relative_to(destination)), 'sha256': sha(path)})
+            files.append({'path': path.relative_to(destination).as_posix(), 'sha256': sha(path)})
     manifest = {'format': 'cosmos-skill-runtime-install-v1', 'official_entry': 'scripts/memory.py',
         'official_mcp': 'scripts/core/mcp_runtime.py', 'experimental_reliable_r1_available': False,
         'frozen_research_entries': ['scripts/frozen_memory.py', 'scripts/core/mcp_server.py', 'scripts/core/agent_memory.py'],

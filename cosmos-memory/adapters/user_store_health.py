@@ -24,5 +24,10 @@ def main():
     if value.get('ok'):
         value={**value,'synthetic':False,'identity':str(value['identity']['device'])+':'+str(value['identity']['inode']),
             'projects':[{'name':p,'count':None} for p in value['projects']]}
-    print(json.dumps(value,ensure_ascii=False));return 0 if value.get('ok') else 10
+    line=json.dumps(value,ensure_ascii=False)+'\n'
+    if hasattr(sys.stdout,'buffer'):
+        sys.stdout.buffer.write(line.encode('utf-8'));sys.stdout.buffer.flush()
+    else:
+        sys.stdout.write(line);sys.stdout.flush()
+    return 0 if value.get('ok') else 10
 if __name__=='__main__':raise SystemExit(main())

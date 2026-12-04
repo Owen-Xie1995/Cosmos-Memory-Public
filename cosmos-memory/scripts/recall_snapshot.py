@@ -60,13 +60,22 @@ def _scoped_fts_status(snapshot, records):
     """
     try:
         snapshot.connection.execute("SELECT title,content,tags FROM memory_fts WHERE 0")
-        for mid in sorted(records):
-            stored = snapshot.connection.execute(
-                "SELECT title,content,tags FROM memory_fts WHERE id=?", (mid,),
-            ).fetchall()
+        ordered_ids = sorted(records)
+        if not ordered_ids:
+            return "scope_unverifiable"
+        found = {}
+        for offset in range(0, len(ordered_ids), 500):
+            batch = ordered_ids[offset:offset + 500]
+            placeholders = ",".join("?" for _ in batch)
+            for mid, title, content, tags in snapshot.connection.execute(
+                f"SELECT id,title,content,tags FROM memory_fts WHERE id IN ({placeholders})", batch,
+            ):
+                found.setdefault(mid, []).append((title, content, tags))
+        for mid in ordered_ids:
+            stored = found.get(mid, ())
             row = records[mid]["row"]
             if (len(stored) != 1
-                    or tuple(stored[0]) != tuple(row[key] for key in ("title", "content", "tags"))):
+                    or stored[0] != tuple(row[key] for key in ("title", "content", "tags"))):
                 return "stale"
     except sqlite3.Error:
         return "unavailable"

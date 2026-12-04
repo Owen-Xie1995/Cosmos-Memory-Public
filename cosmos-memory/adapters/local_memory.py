@@ -5,6 +5,7 @@ The caller supplies one fixed, explicitly initialized local database. Source
 strings are references, never paths to fetch. No default/private Skill database,
 model, network, source fetching or automatic evidence approval is used.
 """
+from contextlib import closing
 from dataclasses import asdict
 from datetime import datetime, timezone
 import json
@@ -65,7 +66,7 @@ def _path(database, initializing=False):
 
 def _visible(path, memory_id):
     base.require(type(memory_id) is str and ID.fullmatch(memory_id) is not None, 'INVALID_MEMORY_ID')
-    data, _ = base.core(path, 'show', '--id', memory_id)
+    data, _ = base.core(path, 'show', f'--id={memory_id}')
     row = data['memory']
     base.require(type(row['galaxy']) is str and bool(row['galaxy']) and row['privacy'] in SCOPE['privacy'] and
                  row['status'] in ('draft', 'confirmed'), 'SCOPE_MISMATCH')
@@ -114,13 +115,13 @@ def write(payload):
         # The Desktop snapshot and shared Agent gateway retain their 2,000-row
         # envelope. Reject under the already-held cooperative lease, before
         # Core add, rather than saving a row that makes the store unreadable.
-        with sqlite3.connect(path.as_uri()+'?mode=ro',uri=True) as capacity:
+        with closing(sqlite3.connect(path.as_uri()+'?mode=ro',uri=True)) as capacity:
             capacity.execute('PRAGMA query_only=ON')
             base.require(capacity.execute('SELECT COUNT(*) FROM memory').fetchone()[0] < 2000,
                          'MEMORY_CAPACITY_LIMIT')
-        output, process = base.core(path, 'add', '--galaxy', galaxy, '--kind', kind, '--tags', ','.join(tags),
-            '--title', operation['title'], '--content', operation['content'],
-            '--source', operation['source'], '--privacy', 'private')
+        output, process = base.core(path, 'add', f'--galaxy={galaxy}', f'--kind={kind}', f"--tags={','.join(tags)}",
+            f"--title={operation['title']}", f"--content={operation['content']}",
+            f"--source={operation['source']}", '--privacy=private')
         base.require(re.fullmatch(r'star-[0-9a-f]{12} \(draft; approval required\)\n', output)
                      is not None, 'CORE_OUTPUT_INVALID')
         memory_id = output.split()[0]
@@ -129,8 +130,8 @@ def write(payload):
         saved = {'action': action, 'memory_id': memory_id, 'status': row['status'], 'title': row['title'], 'kind': row['kind'], 'tags': row['tags']}
         relation_processes = []
         for target_id in related_ids:
-            receipt, relation_process = base.core(path, 'relate', '--from', memory_id,
-                '--to', target_id, '--relation', 'related')
+            receipt, relation_process = base.core(path, 'relate', f'--from={memory_id}',
+                f'--to={target_id}', '--relation=related')
             base.require(receipt == f'Linked {memory_id} related {target_id}\n', 'CORE_OUTPUT_INVALID')
             relation_processes.append(relation_process)
         if related_ids:
@@ -140,7 +141,7 @@ def write(payload):
         base.require(set(operation) == {'action', 'memoryId'})
         row = _visible(path, operation['memoryId'])
         base.require(row['status'] == 'draft', 'DRAFT_REQUIRED')
-        output, process = base.core(path, 'approve', '--id', row['id'])
+        output, process = base.core(path, 'approve', f"--id={row['id']}")
         base.require(output == 'Confirmed ' + row['id'] + '\n', 'CORE_OUTPUT_INVALID')
         current = _visible(path, row['id'])
         base.require(current['status'] == 'confirmed', 'CONFIRMATION_NOT_PERSISTED')
@@ -153,7 +154,7 @@ def write(payload):
         older = _visible(path, operation['toId'])
         base.require(newer['id'] != older['id'],
                      'CONFIRMED_ENDPOINTS_REQUIRED')
-        output, process = base.core(path, 'relate', '--from', newer['id'], '--to', older['id'], '--relation', relation)
+        output, process = base.core(path, 'relate', f"--from={newer['id']}", f"--to={older['id']}", f'--relation={relation}')
         base.require(output == f"Linked {newer['id']} {relation} {older['id']}\n", 'CORE_OUTPUT_INVALID')
         saved = {'action': action, 'from_id': newer['id'], 'to_id': older['id'],
                  'relation': relation, 'status': 'stored_unassessed'}
@@ -187,7 +188,7 @@ def write(payload):
     elif action == 'delete':
         base.require(set(operation) == {'action', 'memoryId'})
         row = _visible(path, operation['memoryId'])
-        output, process = base.core(path, 'delete', '--id', row['id'], '--yes')
+        output, process = base.core(path, 'delete', f"--id={row['id']}", '--yes')
         base.require(output == 'Deleted ' + row['id'] + '\n', 'CORE_OUTPUT_INVALID')
         saved = {'action': action, 'memory_id': row['id'], 'status': 'deleted', 'title': row['title']}
     else:
@@ -297,13 +298,14 @@ def backup(payload):
     fd = os.open(destination, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
     os.close(fd)
     # A failed backup is retained for inspection; the source is opened read-only.
-    with sqlite3.connect(path.as_uri() + '?mode=ro', uri=True, timeout=2) as source:
+    with closing(sqlite3.connect(path.as_uri() + '?mode=ro', uri=True, timeout=2)) as source:
         source.execute('PRAGMA query_only=ON')
         source.execute('PRAGMA trusted_schema=OFF')
-        with sqlite3.connect(destination, timeout=2) as target:
-            source.backup(target, pages=64, sleep=.01)
-            base.require(target.execute('PRAGMA quick_check').fetchall() == [('ok',)], 'BACKUP_INTEGRITY_FAILED')
-            count = target.execute('SELECT COUNT(*) FROM memory').fetchone()[0]
+        with closing(sqlite3.connect(destination, timeout=2)) as target:
+            with target:
+                source.backup(target, pages=64, sleep=.01)
+                base.require(target.execute('PRAGMA quick_check').fetchall() == [('ok',)], 'BACKUP_INTEGRITY_FAILED')
+                count = target.execute('SELECT COUNT(*) FROM memory').fetchone()[0]
     with destination.open('rb') as stream:
         os.fsync(stream.fileno())
     raw = destination.read_bytes()
@@ -319,7 +321,8 @@ def main():
         raw = sys.stdin.buffer.read(MAX_INPUT + 1)
         base.require(len(raw) <= MAX_INPUT, 'INPUT_LIMIT')
         payload = base.strict_json(raw)
-        with store_lease(payload.get('database','')):
+        base.require(type(payload) is dict and type(payload.get('database')) is str)
+        with store_lease(payload['database']):
             value = {'writer': write, 'reader': read, 'backup': backup}[sys.argv[1]](payload)
         encoded = base.json_bytes(value)
         base.require(len(encoded) <= MAX_OUTPUT, 'OUTPUT_LIMIT')

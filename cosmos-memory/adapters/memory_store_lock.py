@@ -27,11 +27,15 @@ def require(value, code):
 
 
 def safe_path(value, *, directory=False, exists=True):
-    p = Path(value).absolute()
-    require(p.is_absolute() and not any(x.is_symlink() for x in (p, *p.parents)), 'STORE_PATH_ALIAS_REJECTED')
+    require(isinstance(value, (str, Path)), 'STORE_PATH_ALIAS_REJECTED')
+    raw = str(value)
+    require(0 < len(raw) < 4096 and '\x00' not in raw, 'STORE_PATH_ALIAS_REJECTED')
+    p = Path(raw).absolute()
+    require(p.is_absolute() and '..' not in p.parts and not any(x.is_symlink() for x in (p, *p.parents)),
+            'STORE_PATH_ALIAS_REJECTED')
     if exists:
         require(p.is_dir() if directory else p.is_file(), 'STORE_PATH_MISSING')
-        stat = p.stat()
+        stat = p.lstat()
         require(stat.st_uid == os.getuid() and (directory or stat.st_nlink == 1), 'STORE_OWNER_OR_LINK_INVALID')
         require(not stat.st_mode & 0o077, 'STORE_PERMISSIONS_INVALID')
     return p
@@ -44,34 +48,44 @@ def paths_for(database):
 
 def read_state(database):
     database, root = paths_for(database)
-    if not root.exists():
+    if not root.exists() and not root.is_symlink():
         return None
     safe_path(root, directory=True)
     state = safe_path(root / 'state.json')
     require(state.stat().st_size <= 1024 * 1024, 'STORE_STATE_LIMIT')
-    value = json.loads(state.read_text(encoding='utf8'))
+    value = json.loads(state.read_text(encoding='utf-8'))
     require(type(value) is dict and value.get('format') == FORMAT and value.get('database') == str(database)
             and value.get('synthetic') is True and type(value.get('generation')) is int
-            and value['generation'] >= 1 and type(value.get('store_id')) is str,
+            and value['generation'] >= 1 and type(value.get('store_id')) is str and bool(value['store_id']),
             'STORE_STATE_INVALID')
     return value
 
 
 def durable_json(path, value, *, exclusive=False):
     path = Path(path)
+    data = (json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False) + '\n').encode('utf-8')
     temporary = path if exclusive else path.with_name(path.name + '.pending-' + str(uuid.uuid4()))
-    descriptor = os.open(temporary, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+    flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_NOFOLLOW', 0)
+    descriptor = os.open(temporary, flags, 0o600)
+    wrote = False
     try:
-        data = (json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':')) + '\n').encode()
-        with os.fdopen(descriptor, 'wb', closefd=False) as stream:
-            stream.write(data)
-            stream.flush()
-            os.fsync(stream.fileno())
+        try:
+            with os.fdopen(descriptor, 'wb', closefd=False) as stream:
+                stream.write(data)
+                stream.flush()
+                os.fsync(stream.fileno())
+            wrote = True
+        finally:
+            os.close(descriptor)
+        if not exclusive:
+            os.replace(temporary, path)
     finally:
-        os.close(descriptor)
-    if not exclusive:
-        os.replace(temporary, path)
-    directory = os.open(path.parent, os.O_RDONLY)
+        if not exclusive and not wrote:
+            try:
+                temporary.unlink()
+            except OSError:
+                pass
+    directory = os.open(path.parent, os.O_RDONLY | getattr(os, 'O_DIRECTORY', 0) | getattr(os, 'O_NOFOLLOW', 0))
     try:
         os.fsync(directory)
     finally:
@@ -105,27 +119,84 @@ def _unlock(stream):
         fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
 
 
+def _open_lock_stream(lock_path, created, busy_code):
+    flags = os.O_CREAT | os.O_EXCL | os.O_RDWR | getattr(os, 'O_NOFOLLOW', 0)
+    if created:
+        descriptor = os.open(lock_path, flags, 0o600)
+        stream = os.fdopen(descriptor, 'r+b')
+        try:
+            stream.write(b'1')
+            stream.flush()
+            os.fsync(stream.fileno())
+        except BaseException:
+            stream.close()
+            raise
+        return stream, True
+    if not lock_path.exists() and not lock_path.is_symlink():
+        try:
+            descriptor = os.open(lock_path, flags, 0o600)
+        except FileExistsError:
+            raise StoreError(busy_code) from None
+        stream = os.fdopen(descriptor, 'r+b')
+        try:
+            stream.write(b'1')
+            stream.flush()
+            os.fsync(stream.fileno())
+        except BaseException:
+            stream.close()
+            raise
+        return stream, True
+    safe_path(lock_path)
+    return lock_path.open('r+b'), False
+
+
+def _verify_locked_inode(stream, lock_path, busy_code):
+    if not lock_path.exists() or lock_path.is_symlink():
+        raise StoreError(busy_code)
+    opened = os.fstat(stream.fileno())
+    current = lock_path.lstat()
+    require((opened.st_dev, opened.st_ino) == (current.st_dev, current.st_ino), busy_code)
+
+
+def _archive_stale_owner(root, lease, lease_id):
+    old = lease / 'owner.json'
+    if not old.exists() and not old.is_symlink():
+        return
+    checked = safe_path(old)
+    require(checked.stat().st_size <= 65536, 'STORE_STATE_LIMIT')
+    raw_text = checked.read_text(encoding='utf-8', errors='replace')
+    try:
+        previous = json.loads(raw_text)
+    except json.JSONDecodeError:
+        previous = {'corrupt_owner_record': True, 'raw_preview': raw_text[:4096]}
+    durable_json(root / ('recovered-lease-' + lease_id + '.json'), previous, exclusive=True)
+    old.unlink()
+
+
 def probe_lease(database):
     """Read-only status probe; never removes, repairs, or claims a lease."""
     _, root = paths_for(database)
-    lease = root/'operation.lock'
-    if not lease.exists():
+    lease = root / 'operation.lock'
+    if not lease.exists() and not lease.is_symlink():
         return 'absent'
     safe_path(lease, directory=True)
-    path=lease/'owner.lock'
-    if not path.exists():
+    path = lease / 'owner.lock'
+    if not path.exists() and not path.is_symlink():
         return 'incomplete'
     safe_path(path)
-    before=path.stat()
-    with path.open('r+b' if os.name=='nt' else 'rb') as stream:
-        held=_try_lock(stream)
+    before = path.lstat()
+    with path.open('r+b' if os.name == 'nt' else 'rb') as stream:
+        held = _try_lock(stream)
         if not held:
             return 'active'
         try:
             # A concurrent release/new lease is busy, never crash evidence.
-            if not path.exists():return 'active'
-            after=path.stat()
-            return 'stale' if (before.st_dev,before.st_ino)==(after.st_dev,after.st_ino) else 'active'
+            if not path.exists() or path.is_symlink():
+                return 'active'
+            after = path.lstat()
+            opened = os.fstat(stream.fileno())
+            same = (before.st_dev, before.st_ino) == (after.st_dev, after.st_ino) == (opened.st_dev, opened.st_ino)
+            return 'stale' if same else 'active'
         finally:
             _unlock(stream)
 
@@ -149,15 +220,7 @@ def exclusive_lease(database, *, maintenance=False, recovery=False):
         require(recovery, 'STORE_BUSY_OR_RECOVERY_REQUIRED')
         safe_path(lease, directory=True)
     lock_path = lease / 'owner.lock'
-    if created:
-        stream = lock_path.open('x+b')
-        os.chmod(lock_path, 0o600)
-        stream.write(b'1')
-        stream.flush()
-        os.fsync(stream.fileno())
-    else:
-        safe_path(lock_path)
-        stream = lock_path.open('r+b')
+    stream, created_lock = _open_lock_stream(lock_path, created, 'STORE_BUSY')
     held = False
     owns_record = False
     owner = {'lease_id': str(uuid.uuid4()), 'pid': os.getpid(), 'started_at': time.time(),
@@ -165,36 +228,39 @@ def exclusive_lease(database, *, maintenance=False, recovery=False):
     try:
         require(_try_lock(stream), 'STORE_BUSY')
         held = True
+        _verify_locked_inode(stream, lock_path, 'STORE_BUSY')
         state = read_state(database)
         if not maintenance and not recovery:
             require(state['phase'] == 'READY' and state.get('pending') is None, 'STORE_MAINTENANCE_REQUIRED')
             stat = safe_path(database).stat()
             require(state['identity'] == {'device': stat.st_dev, 'inode': stat.st_ino}, 'STORE_IDENTITY_CHANGED')
-        if created:
-            durable_json(lease / 'owner.json', owner, exclusive=True)
-        else:
-            # Old owner record stays as independent crash evidence.
-            old = lease / 'owner.json'
-            if old.exists():
-                previous = json.loads(safe_path(old).read_text())
-                durable_json(root / ('recovered-lease-' + owner['lease_id'] + '.json'), previous, exclusive=True)
-                old.unlink()
-            durable_json(lease / 'owner.json', owner, exclusive=True)
+        if not created:
+            _archive_stale_owner(root, lease, owner['lease_id'])
+        durable_json(lease / 'owner.json', owner, exclusive=True)
         owns_record = True
         yield state
     finally:
-        if held:
-            record = lease / 'owner.json'
-            if owns_record and record.exists():
-                saved = json.loads(record.read_text())
-                require(saved.get('lease_id') == owner['lease_id'], 'STORE_LEASE_CHANGED')
-                record.unlink()
-            # Release only our own directory. A live owner can never be replaced.
-            if owns_record or created:
-                lock_path.unlink()
+        try:
+            if held:
+                try:
+                    record = lease / 'owner.json'
+                    if owns_record and record.exists():
+                        saved = json.loads(record.read_text(encoding='utf-8'))
+                        require(saved.get('lease_id') == owner['lease_id'], 'STORE_LEASE_CHANGED')
+                        record.unlink()
+                    # Release only our own directory. A live owner can never be replaced.
+                    if owns_record or created:
+                        if lock_path.exists():
+                            lock_path.unlink()
+                        lease.rmdir()
+                finally:
+                    _unlock(stream)
+            elif created:
+                if created_lock and lock_path.exists():
+                    lock_path.unlink()
                 lease.rmdir()
-            _unlock(stream)
-        stream.close()
+        finally:
+            stream.close()
 
 
 @contextmanager
@@ -224,25 +290,26 @@ def user_management_present(database):
 
 def read_user_state(database):
     database, root = user_paths_for(database)
-    require(not (database.parent / MANAGEMENT).exists(), 'USER_STORE_MANAGEMENT_CONFLICT')
+    require(not (database.parent / MANAGEMENT).exists() and not (database.parent / MANAGEMENT).is_symlink(),
+            'USER_STORE_MANAGEMENT_CONFLICT')
     safe_path(root, directory=True)
     marker_path = safe_path(database.parent / USER_MARKER)
     require(marker_path.stat().st_size <= 16384, 'USER_STORE_MARKER_LIMIT')
-    marker = json.loads(marker_path.read_text(encoding='utf8'))
+    marker = json.loads(marker_path.read_text(encoding='utf-8'))
     require(type(marker) is dict and marker.get('format') == 'cosmos-user-store-v1'
             and marker.get('database') == database.name and marker.get('schema_version') == 1
             and marker.get('core_schema_version') == 0 and type(marker.get('store_id')) is str,
             'USER_STORE_MARKER_INVALID')
     ready_path = safe_path(database.parent / 'initialization-v1.json')
     require(ready_path.stat().st_size <= 16384, 'USER_STORE_INITIALIZATION_LIMIT')
-    ready = json.loads(ready_path.read_text(encoding='utf8'))
+    ready = json.loads(ready_path.read_text(encoding='utf-8'))
     require(type(ready) is dict and ready.get('phase') == 'READY'
             and ready.get('store_id') == marker['store_id'], 'USER_STORE_INITIALIZATION_INCOMPLETE')
     for name in ('backups', 'staging', 'previews', 'transitions'):
         safe_path(root / name, directory=True)
     p = safe_path(root / 'state.json')
     require(p.stat().st_size <= 1024 * 1024, 'USER_STORE_STATE_LIMIT')
-    state = json.loads(p.read_text(encoding='utf8'))
+    state = json.loads(p.read_text(encoding='utf-8'))
     require(type(state) is dict and state.get('format') == USER_FORMAT
             and state.get('synthetic') is False and state.get('database') == str(database)
             and state.get('store_id') == marker['store_id']
@@ -255,23 +322,25 @@ def read_user_state(database):
 def probe_user_lease(database):
     _, root = user_paths_for(database)
     lease = root / 'operation.lock'
-    if not lease.exists():
+    if not lease.exists() and not lease.is_symlink():
         return 'absent'
     safe_path(lease, directory=True)
     p = lease / 'owner.lock'
-    if not p.exists():
+    if not p.exists() and not p.is_symlink():
         return 'incomplete'
     safe_path(p)
-    before = p.stat()
+    before = p.lstat()
     with p.open('r+b' if os.name == 'nt' else 'rb') as stream:
         held = _try_lock(stream)
         if not held:
             return 'active'
         try:
-            if not p.exists():
+            if not p.exists() or p.is_symlink():
                 return 'active'
-            after = p.stat()
-            return 'stale' if (before.st_dev, before.st_ino) == (after.st_dev, after.st_ino) else 'active'
+            after = p.lstat()
+            opened = os.fstat(stream.fileno())
+            same = (before.st_dev, before.st_ino) == (after.st_dev, after.st_ino) == (opened.st_dev, opened.st_ino)
+            return 'stale' if same else 'active'
         finally:
             _unlock(stream)
 
@@ -296,13 +365,7 @@ def user_exclusive_lease(database, *, maintenance=False, recovery=False, expecte
         require(recovery, 'USER_STORE_BUSY_OR_RECOVERY_REQUIRED')
         safe_path(lease, directory=True)
     lock_path = lease / 'owner.lock'
-    if created:
-        stream = lock_path.open('x+b')
-        os.chmod(lock_path, 0o600)
-        stream.write(b'1'); stream.flush(); os.fsync(stream.fileno())
-    else:
-        safe_path(lock_path)
-        stream = lock_path.open('r+b')
+    stream, created_lock = _open_lock_stream(lock_path, created, 'USER_STORE_BUSY')
     held = False
     owns_record = False
     owner = {'lease_id': str(uuid.uuid4()), 'pid': os.getpid(), 'started_at': time.time(),
@@ -310,6 +373,7 @@ def user_exclusive_lease(database, *, maintenance=False, recovery=False, expecte
     try:
         require(_try_lock(stream), 'USER_STORE_BUSY')
         held = True
+        _verify_locked_inode(stream, lock_path, 'USER_STORE_BUSY')
         state = read_user_state(database)
         if expected_generation is not None:
             require(expected_generation == state['generation'], 'USER_STORE_BINDING_STALE')
@@ -318,25 +382,31 @@ def user_exclusive_lease(database, *, maintenance=False, recovery=False, expecte
             stat = safe_path(database).stat()
             require(state['identity'] == {'device': stat.st_dev, 'inode': stat.st_ino}, 'USER_STORE_IDENTITY_CHANGED')
         if not created:
-            old = lease / 'owner.json'
-            if old.exists():
-                previous = json.loads(safe_path(old).read_text())
-                durable_json(root / ('recovered-lease-' + owner['lease_id'] + '.json'), previous, exclusive=True)
-                old.unlink()
+            _archive_stale_owner(root, lease, owner['lease_id'])
         durable_json(lease / 'owner.json', owner, exclusive=True)
         owns_record = True
         yield state
     finally:
-        if held:
-            record = lease / 'owner.json'
-            if owns_record and record.exists():
-                saved = json.loads(record.read_text())
-                require(saved.get('lease_id') == owner['lease_id'], 'USER_STORE_LEASE_CHANGED')
-                record.unlink()
-            if owns_record or created:
-                lock_path.unlink(); lease.rmdir()
-            _unlock(stream)
-        stream.close()
+        try:
+            if held:
+                try:
+                    record = lease / 'owner.json'
+                    if owns_record and record.exists():
+                        saved = json.loads(record.read_text(encoding='utf-8'))
+                        require(saved.get('lease_id') == owner['lease_id'], 'USER_STORE_LEASE_CHANGED')
+                        record.unlink()
+                    if owns_record or created:
+                        if lock_path.exists():
+                            lock_path.unlink()
+                        lease.rmdir()
+                finally:
+                    _unlock(stream)
+            elif created:
+                if created_lock and lock_path.exists():
+                    lock_path.unlink()
+                lease.rmdir()
+        finally:
+            stream.close()
 
 
 # Keep the old synthetic coordinator available unchanged. Only this dispatcher

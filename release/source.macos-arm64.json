@@ -175,59 +175,59 @@
     },
     "cosmos-memory/adapters/agent_memory.py": {
       "scope": "core",
-      "sha256": "8f5839abef0811f2fd63f8863e8a96f619e3105a8b935dfc905e97e85b82c640"
+      "sha256": "17728284b83f66bd738402af31a3e282c75f7f8c4736d68ea7612da3f8fdd926"
     },
     "cosmos-memory/adapters/agent_memory_runtime.py": {
       "scope": "core",
-      "sha256": "0f14fca9886b2d5e74c71cadc7fd468b6411ee1dd8ac3954e157eb2c3d0044a2"
+      "sha256": "f6fef64f6a61dddb2c08fd5f3a797361be5bbb5613b7582cf2388aa660720e80"
     },
     "cosmos-memory/adapters/client_config_format.py": {
       "scope": "core",
-      "sha256": "aa58810a934d6ebeb98aa0e81c1ab10c1600a3af581498f1d948c4a17e959fe4"
+      "sha256": "394b2616a29d9f2895f3da3d8c938006c33ae53fdc83b75db457938205b117f2"
     },
     "cosmos-memory/adapters/local_import_reader.py": {
       "scope": "core",
-      "sha256": "eedf57a84ddccc3da37e68fe89ed05465159371423e68b21e6e09a84b7cffc24"
+      "sha256": "5d5ab333ad9043647b98b27d4d135a6cdbc2160b86d6c451282d57669993a3fa"
     },
     "cosmos-memory/adapters/local_memory.py": {
       "scope": "core",
-      "sha256": "7058ccf8beed8dc1b82f76bdd0a0681e37a3892957f80c911970b3c59bcec2c6"
+      "sha256": "aa853bfd6f113354f0f949947c0e66635296004cf0cf81c2abe0e2b5adb153d6"
     },
     "cosmos-memory/adapters/mcp_runtime.py": {
       "scope": "core",
-      "sha256": "15e302abbf06374132b80a8136d65a4a63c084e9bc81345db2ad4c7e23c607b1"
+      "sha256": "94df0df1059cd52bea631837d38765fffa0bca0a5ebd0d997ec46819c3eff724"
     },
     "cosmos-memory/adapters/mcp_server.py": {
       "scope": "core",
-      "sha256": "f72a4b81081bd72cdac3cb4e50a7b1981e913d50f04ae385c382599bed292882"
+      "sha256": "df39d6c7ffc547a7542f0e56536604ba06c72cfc3304b2ffcd9dedfc0445da00"
     },
     "cosmos-memory/adapters/memory_store_lock.py": {
       "scope": "core",
-      "sha256": "85cf60040ec20bde329c54611674d7dc832f4657d16bedd13aa5fef97b635a89"
+      "sha256": "1e2ddf15d9f4e2c4d5dd5f98c3e79cb05f2353e20a5126a953dd4e82a7976c31"
     },
     "cosmos-memory/adapters/memory_store_manager.py": {
       "scope": "core",
-      "sha256": "303584b2cd148ba6dbda6b92a96c6b5ef75a84849f78a0cb43634568bc9abc0c"
+      "sha256": "36fc509842907b2c4e814fc935f23fef552db39ed0755b18e33f0e608be00773"
     },
     "cosmos-memory/adapters/skill_memory_bridge.py": {
       "scope": "core",
-      "sha256": "226d03c0ecaf56dc9c60412f08f4f913e9ea7a781558223f6a5dd13c6f954265"
+      "sha256": "b8ec127813c1140d229ae0e35d125b43142daef6cd5a4605751fc413fc6ea640"
     },
     "cosmos-memory/adapters/store_health.py": {
       "scope": "core",
-      "sha256": "c14b735a04b3f4250d035d2db8ac55ae3772df691adf97d08546833245069bfd"
+      "sha256": "0c6c786e4e101dc87729f15fcf75d49fe285cc353fa1129a54cc8ecec042d243"
     },
     "cosmos-memory/adapters/user_management_adapter.py": {
       "scope": "core",
-      "sha256": "3eab715de41fec088bef89f37dfdfa184f532eb3ad017af3acfba8d35f20529d"
+      "sha256": "ceeeaa2d7be9f14f978698e691a9c44d24e2f6b9bda053d67fcef32f96a7482c"
     },
     "cosmos-memory/adapters/user_store_adapter.py": {
       "scope": "core",
-      "sha256": "eb6709b34e2c7c2533b9aa213af913f4f4222627f23d17694e3050797dd89fbb"
+      "sha256": "1e5a2dfa4495558e942522d899869045b74eb176da530e716b70e6177902acf3"
     },
     "cosmos-memory/adapters/user_store_health.py": {
       "scope": "core",
-      "sha256": "273d4bb86c89b6c443eb94c2a514d7558c12f6775f84cdb9faadf78f13b886c5"
+      "sha256": "cb45dd4699cbee85489300a6ef018b6c887b1fbc4ace6512a54b1f188c1b1621"
     },
     "cosmos-memory/assets/cosmos3d.html": {
       "scope": "core",
@@ -235,7 +235,7 @@
     },
     "cosmos-memory/scripts/classification_store.py": {
       "scope": "core",
-      "sha256": "aed1a25d1379cead1318e2fc94c3342ccc76912e8334cecfb84f4540eecce685"
+      "sha256": "fd1668ce3c7a86ead39992419c7088736bee7f2f719d7c6d157e46261475c688"
     },
     "cosmos-memory/scripts/context_builder.py": {
       "scope": "core",
@@ -243,11 +243,11 @@
     },
     "cosmos-memory/scripts/cosmos.py": {
       "scope": "core",
-      "sha256": "5ed4f32737a3c63b2826909d9d0191cc2bc484c69e898199b95ea200d183c3e8"
+      "sha256": "a9e363bb78ebcbae32ed81ed75fcf503cf7bb58ec2ffc5c2a8016c3fdee6d231"
     },
     "cosmos-memory/scripts/embeddings.py": {
       "scope": "core",
-      "sha256": "1e048f05c2309508a0978d15a1c9efef181098d77f908622784febb60f154418"
+      "sha256": "f56ed01ffe263952e849768c8a39682f7f9440eff63fd18928144a56b0ffe4b8"
     },
     "cosmos-memory/scripts/evidence.py": {
       "scope": "core",
@@ -267,11 +267,11 @@
     },
     "cosmos-memory/scripts/product_recall.py": {
       "scope": "core",
-      "sha256": "42353f95d679716be36993f4dd13154bb14370ab33ac4659361c0013835b7f72"
+      "sha256": "9d22a5cd3dd9678a76016ed35a6d8a452b487b34b9f170933ebd3beca4d2a91f"
     },
     "cosmos-memory/scripts/recall_snapshot.py": {
       "scope": "core",
-      "sha256": "053f8a2daef3400d5acaa6083d899a5e4530625e1b4d7232cad277b9cd388475"
+      "sha256": "c19b4e7c62de0bb061f6318040d097e6490e8619c444fd3c5908532aa4d6c838"
     },
     "cosmos-memory/scripts/recall_terms_r1.json": {
       "scope": "core",
@@ -279,11 +279,11 @@
     },
     "cosmos-memory/scripts/reliable_recall_r1.py": {
       "scope": "core",
-      "sha256": "ccd4280dfed5b93a10cf2d97621b8fffcbe3f0063cf162ccf7ee05eb73c9fbff"
+      "sha256": "9e131ed44895626b9e4834ab1573f101549186edefafa79a24063bef6ce55ff8"
     },
     "cosmos-memory/scripts/retrieval.py": {
       "scope": "core",
-      "sha256": "ed775e3cb4f08efd88d8a843649b841bfd1a780929606b2dc1c5893080b998a7"
+      "sha256": "30496a4afece0f4d764c362cc95c350b3e241e53490dcbfaff6c1aa0c7c54aba"
     },
     "cosmos-memory/scripts/review_policy.py": {
       "scope": "core",
@@ -291,15 +291,15 @@
     },
     "cosmos-memory/scripts/user_backup_inventory.py": {
       "scope": "core",
-      "sha256": "2c1ad8d9cba200cebcebba2ebaf89bc4c3909f1d55a03638edf4c1567ef9e0f4"
+      "sha256": "674efc3c21d9d83c4fbe4cfe91c0e79b3f304bd159c8a0ffdce55694e835dae9"
     },
     "cosmos-memory/scripts/user_recovery.py": {
       "scope": "core",
-      "sha256": "fe1374582cddeb5ebabb3f95012dc53eff5d7793400649fdc63c146d72d9ddf8"
+      "sha256": "a16a72a045929951f39cbef53cae505035e449009ad944d107517c0d6a64468b"
     },
     "cosmos-memory/scripts/user_store.py": {
       "scope": "core",
-      "sha256": "1e62e3389732caa5eba087e77ca4b18eab72e1ab135c76f8c89c5258d7a928b1"
+      "sha256": "58d208c1a8f397e1c6a91a43fcd2cf03213d6d9a6615a057e58026a11f3c703b"
     },
     "cosmos-memory/scripts/vector_index.py": {
       "scope": "core",
@@ -311,11 +311,11 @@
     },
     "scripts/install_runtime_skill.py": {
       "scope": "installer",
-      "sha256": "596f20ff7cff849c54a5de448ea49865606492cc92cae7366074375d9d827e92"
+      "sha256": "8bf5a20d83ace1532b69a076c0cdf350e179c2e71e0fd13953e0d3c1f6c999cc"
     },
     "scripts/install_skill.py": {
       "scope": "installer",
-      "sha256": "58baa19d052008e3e9827a5833a502ad7b1fcdd64a53091c3a4735f390c5e9a0"
+      "sha256": "a48096da8135dc5e39bf0edb2860b1713e6743e8a737ea5e1ec4981dfd88ccc4"
     },
     "skills/cosmos-memory/SKILL.md": {
       "scope": "core",
@@ -324,7 +324,7 @@
     "skills/cosmos-memory/scripts/memory.py": {
       "change": "P4 isolated CLI child launch for relocatable Python",
       "scope": "core",
-      "sha256": "1caf4bf8565c3f48fa5ec31b7cf0c85270b92f490b28dcd14544773f799eeb6d"
+      "sha256": "89565ac513142ac4d2822d25f8c65254dfc19c8e578c6851673e55e22eb80ad7"
     },
     "skills/cosmos-memory/scripts/memory_runtime.py": {
       "scope": "core",

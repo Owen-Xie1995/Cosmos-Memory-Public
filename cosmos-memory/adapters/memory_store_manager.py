@@ -5,6 +5,7 @@ No models, source scanning, installed Skill modification, or schema changes.
 Activation retains the stable database path and inode so existing bindings do
 not split into detached copies. Backups live outside the active search path.
 """
+from contextlib import closing
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -18,7 +19,8 @@ import uuid
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from memory_store_lock import (FORMAT, StoreError, durable_json, exclusive_lease,
-                               paths_for, probe_lease, read_state, require, safe_path)
+                               paths_for, probe_lease, read_state, require, safe_path,
+                               user_management_present)
 
 PERMISSIONS = dict.fromkeys(('runtime_release_allowed', 'model_use_allowed',
                             'network_send_allowed', 'can_answer', 'adoption_allowed'), False)
@@ -46,10 +48,14 @@ def _connection(path, readonly=True):
     safe_path(path)
     require(Path(path).stat().st_size <= MAX_DB, 'STORE_DATABASE_LIMIT')
     connection = sqlite3.connect(Path(path).as_uri() + ('?mode=ro' if readonly else '?mode=rw'), uri=True, timeout=2)
-    connection.execute('PRAGMA trusted_schema=OFF')
-    connection.execute('PRAGMA busy_timeout=2000')
-    if readonly:
-        connection.execute('PRAGMA query_only=ON')
+    try:
+        connection.execute('PRAGMA trusted_schema=OFF')
+        connection.execute('PRAGMA busy_timeout=2000')
+        if readonly:
+            connection.execute('PRAGMA query_only=ON')
+    except BaseException:
+        connection.close()
+        raise
     return connection
 
 
@@ -57,12 +63,16 @@ def inspect(path, *, recovery=False):
     if not recovery:
         require(not any(Path(str(path) + s).exists() or Path(str(path) + s).is_symlink()
                         for s in ('-wal', '-shm', '-journal')), 'STORE_RECOVERY_REQUIRED')
+        with Path(path).open('rb') as stream:
+            header = stream.read(100)
+        require(len(header) == 100 and header[:16] == b'SQLite format 3\x00', 'STORE_INTEGRITY_FAILED')
+        require(header[18:20] == b'\x01\x01', 'STORE_JOURNAL_UNSUPPORTED')
     else:
         require(not any(Path(str(path) + s).exists() or Path(str(path) + s).is_symlink()
                         for s in ('-wal', '-shm')), 'STORE_JOURNAL_UNSUPPORTED')
         journal=Path(str(path)+'-journal')
         if journal.exists() or journal.is_symlink():safe_path(journal)
-    with _connection(path, readonly=not recovery) as con:
+    with closing(_connection(path, readonly=not recovery)) as con:
         require(con.execute('PRAGMA quick_check').fetchall() == [('ok',)], 'STORE_INTEGRITY_FAILED')
         require(con.execute('PRAGMA journal_mode').fetchone()[0] == 'delete', 'STORE_JOURNAL_UNSUPPORTED')
         columns = {r[1] for r in con.execute('PRAGMA table_info(memory)')}
@@ -108,16 +118,17 @@ def _copy_database(source, destination, *, existing=False):
     if existing:
         safe_path(destination)
     else:
-        require(not Path(destination).exists(), 'STORE_DESTINATION_EXISTS')
-        descriptor = os.open(destination, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600)
+        require(not Path(destination).exists() and not Path(destination).is_symlink(), 'STORE_DESTINATION_EXISTS')
+        descriptor = os.open(destination, os.O_CREAT | os.O_EXCL | os.O_WRONLY | getattr(os, 'O_NOFOLLOW', 0), 0o600)
         os.close(descriptor)
     deadline = time.monotonic() + 8
     def progress(_status, _remaining, _total):
         require(time.monotonic() <= deadline, 'STORE_BACKUP_TIMEOUT')
-    with _connection(source) as src, sqlite3.connect(Path(destination).as_uri() + '?mode=rw', uri=True, timeout=2) as dst:
-        dst.execute('PRAGMA busy_timeout=2000')
-        dst.execute('PRAGMA synchronous=FULL')
-        src.backup(dst, pages=64, progress=progress, sleep=.01)
+    with closing(_connection(source)) as src, closing(sqlite3.connect(Path(destination).as_uri() + '?mode=rw', uri=True, timeout=2)) as dst:
+        with dst:
+            dst.execute('PRAGMA busy_timeout=2000')
+            dst.execute('PRAGMA synchronous=FULL')
+            src.backup(dst, pages=64, progress=progress, sleep=.01)
     descriptor = os.open(destination, os.O_RDONLY)
     try:
         os.fsync(descriptor)
@@ -150,9 +161,10 @@ def enable(payload):
     require(set(payload) == {'database','synthetic'} and payload['synthetic'] is True, 'SYNTHETIC_OPT_IN_REQUIRED')
     database = safe_path(payload['database'])
     safe_path(database.parent, directory=True)
+    require(not user_management_present(database), 'USER_STORE_MANAGEMENT_CONFLICT')
     detail = inspect(database)
     _, root = paths_for(database)
-    require(not root.exists(), 'STORE_ALREADY_MANAGED_OR_SETUP_INCOMPLETE')
+    require(not root.exists() and not root.is_symlink(), 'STORE_ALREADY_MANAGED_OR_SETUP_INCOMPLETE')
     root.mkdir(mode=0o700)
     for name in ('backups','staging','previews','transitions'):
         (root/name).mkdir(mode=0o700)
@@ -227,12 +239,13 @@ def preview(payload):
 def _candidate(database, root, transition, state):
     path=root/'staging'/(transition['id']+'.sqlite3')
     if transition['action']=='restore':
-        selected=next(b for b in state['backups'] if b['id']==transition['restore_id'])
+        selected=next((b for b in state['backups'] if b['id']==transition['restore_id']),None)
+        require(selected is not None,'STORE_BACKUP_NOT_FOUND')
         backup=safe_path(root/'backups'/selected['filename'])
         require(digest(backup)==selected['sha256'],'STORE_BACKUP_CHANGED')
         _copy_database(backup,path)
     else:
-        require(not path.exists(),'STORE_STAGING_EXISTS')
+        require(not path.exists() and not path.is_symlink(),'STORE_STAGING_EXISTS')
         core=Path(__file__).resolve().parents[1]/'scripts/cosmos.py'
         # Portable installation may place the unchanged Core beside this adapter.
         if not core.is_file():core=Path(__file__).resolve().parent/'cosmos.py'
@@ -243,7 +256,7 @@ def _candidate(database, root, transition, state):
         require(result.returncode==0 and not result.stderr and len(result.stdout)<=16384,'STORE_EMPTY_CORE_INIT_FAILED')
         path.chmod(0o600)
     result=inspect(path)
-    with _connection(path, readonly=False) as con:
+    with closing(_connection(path, readonly=False)) as con:
         con.execute('BEGIN IMMEDIATE')
         con.execute('CREATE TABLE __cosmos_write_probe(x INTEGER)')
         con.rollback()
@@ -259,12 +272,24 @@ def _save_transition(root, state):
         durable_json(root/'transitions'/(state['pending']['id']+'.json'),state['pending'])
 
 
+def _cleanup_staging(root, transition):
+    candidate_name = transition.get('candidate')
+    if type(candidate_name) is str and candidate_name == transition.get('id', '') + '.sqlite3':
+        staged = root / 'staging' / candidate_name
+        if staged.is_file() and not staged.is_symlink():
+            try:
+                staged.unlink()
+            except OSError:
+                pass
+
+
 def _finish(root,state,transition,after,code):
     archived={**transition,'phase':code,'after':after,'finished_at':now()}
     durable_json(root/'transitions'/(transition['id']+'.json'),archived)
     state={**state,'phase':'READY','pending':None,'identity':after['identity'],
            'generation':state['generation']+(0 if code=='ABORTED_RETAINED_ORIGINAL' else 1)}
     durable_json(root/'state.json',state)
+    _cleanup_staging(root, transition)
     return {**_public(state,after),'code':code,'transition_id':transition['id'],
             'before_identity':transition['before']['identity'],'after_identity':after['identity'],
             'before_sha256':transition['before']['sha256'],'after_sha256':after['sha256'],
@@ -274,14 +299,24 @@ def _finish(root,state,transition,after,code):
             'activation':'transactional_sqlite_backup_stable_inode'}
 
 
+def _valid_uuid(value):
+    if type(value) is not str:
+        return False
+    try:
+        return str(uuid.UUID(value)) == value
+    except (ValueError, AttributeError):
+        return False
+
+
 def commit(payload, *, fault=None):
     require(set(payload)=={'database','previewId','confirmed'} and payload['confirmed'] is True,'STORE_CONFIRMATION_REQUIRED')
-    require(type(payload['previewId']) is str and str(uuid.UUID(payload['previewId']))==payload['previewId'],'INVALID_STORE_PREVIEW')
+    require(_valid_uuid(payload.get('previewId')),'INVALID_STORE_PREVIEW')
     database=safe_path(payload['database']);_,root=paths_for(database)
     with exclusive_lease(database,maintenance=True) as state:
         _ready_state(database,state)
         p=safe_path(root/'previews'/(payload['previewId']+'.json'))
-        approval=json.loads(p.read_text());require(not approval['used'] and time.time()<approval['expires_at'],'STORE_PREVIEW_EXPIRED')
+        approval=json.loads(p.read_text(encoding='utf-8'))
+        require(type(approval) is dict and not approval.get('used') and time.time()<approval.get('expires_at',0),'STORE_PREVIEW_EXPIRED')
         approval['used']=True;durable_json(p,approval)
         before=inspect(database)
         require(before==approval['before'] and state['generation']==approval['generation'],'STORE_CHANGED_REVIEW_AGAIN')
@@ -295,6 +330,7 @@ def commit(payload, *, fault=None):
                        'sha256':saved['sha256'],'logical_sha256':saved['logical_sha256'],'transition_id':transition['id']}
         state['backups']=[*state['backups'],backup_record]
         transition['backup_id']=backup_id;transition['backup_sha256']=saved['sha256']
+        _save_transition(root,state)
         candidate,new=_candidate(database,root,transition,state)
         transition.update(phase='PREPARED',candidate=candidate.name,candidate_detail=new)
         state.update(phase='PREPARED',pending=transition);_save_transition(root,state)
@@ -324,7 +360,8 @@ def recover(payload):
                     'invalidate_derived_state':True}
         require(current['identity']==transition['before']['identity'],'STORE_IDENTITY_CHANGED')
         old=transition['before']['logical_sha256'];new=transition.get('candidate_detail',{}).get('logical_sha256')
-        if new and current['logical_sha256']==new:
+        activated=transition.get('phase')=='ACTIVATING'
+        if new and current['logical_sha256']==new and (old!=new or activated):
             code='COMPLETED_EQUIVALENT_RECOVERED' if old==new else 'COMPLETED_RECOVERED'
         elif current['logical_sha256']==old:code='ABORTED_RETAINED_ORIGINAL'
         else:raise StoreError('STORE_RECOVERY_OUTCOME_UNKNOWN')
@@ -344,10 +381,10 @@ def _settle_recovery_journal(database, current):
     journal=Path(str(database)+'-journal')
     if journal.exists():
         safe_path(journal)
-        with _connection(database,readonly=False) as con:
+        with closing(_connection(database,readonly=False)) as con:
             version=con.execute('PRAGMA user_version').fetchone()[0]
             con.execute('BEGIN IMMEDIATE')
-            con.execute('PRAGMA user_version='+str(version))
+            con.execute('PRAGMA user_version='+str(int(version)))
             con.commit()
             require(con.execute('PRAGMA user_version').fetchone()[0]==version,'STORE_RECOVERY_METADATA_CHANGED')
     after=inspect(database)
@@ -360,14 +397,22 @@ def main():
     try:
         require(len(sys.argv)==2 and sys.argv[1] in ('enable','status','preview','commit','recover'),'INVALID_STORE_COMMAND')
         raw=sys.stdin.buffer.read(65537);require(len(raw)<=65536,'STORE_INPUT_LIMIT')
-        payload=json.loads(raw.decode('utf8'));require(type(payload) is dict,'INVALID_STORE_REQUEST')
+        payload=json.loads(raw.decode('utf-8','strict'));require(type(payload) is dict,'INVALID_STORE_REQUEST')
         require(type(payload.get('database')) is str and Path(payload['database']).is_absolute(),'ABSOLUTE_DATABASE_REQUIRED')
         value={'enable':enable,'status':status,'preview':preview,'commit':commit,'recover':recover}[sys.argv[1]](payload)
-        print(json.dumps(value,ensure_ascii=False,separators=(',',':')))
+        line=json.dumps(value,ensure_ascii=False,separators=(',',':'))+'\n'
+        if hasattr(sys.stdout,'buffer'):
+            sys.stdout.buffer.write(line.encode('utf-8'));sys.stdout.buffer.flush()
+        else:
+            sys.stdout.write(line);sys.stdout.flush()
         return 0 if value.get('ok') else 10
-    except (StoreError,OSError,ValueError,sqlite3.Error,subprocess.SubprocessError) as exc:
+    except (StoreError,OSError,ValueError,UnicodeError,RecursionError,sqlite3.Error,subprocess.SubprocessError) as exc:
         code=str(exc) if isinstance(exc,StoreError) else 'STORE_OPERATION_STOPPED'
-        print(json.dumps({'format':'cosmos-memory-management-v1','ok':False,'code':code,'permissions':PERMISSIONS}))
+        line=json.dumps({'format':'cosmos-memory-management-v1','ok':False,'code':code,'permissions':PERMISSIONS})+'\n'
+        if hasattr(sys.stdout,'buffer'):
+            sys.stdout.buffer.write(line.encode('utf-8'));sys.stdout.buffer.flush()
+        else:
+            sys.stdout.write(line);sys.stdout.flush()
         return 10
 
 

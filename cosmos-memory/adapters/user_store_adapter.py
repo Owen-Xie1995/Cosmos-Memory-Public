@@ -60,21 +60,26 @@ def main():
         value = execute(request)
         completed = mutation
         output = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'), allow_nan=False)
-        if len(output.encode()) > MAX_OUTPUT:
+        if len(output.encode('utf-8')) > MAX_OUTPUT:
             raise UserStoreError('USER_STORE_OUTPUT_LIMIT')
-    except (UserStoreError, ValueError, TypeError, UnicodeError, OSError, sqlite3.Error) as error:
+    except (UserStoreError, ValueError, TypeError, UnicodeError, RecursionError, OSError, sqlite3.Error) as error:
         code = getattr(error, 'code', 'USER_STORE_OPERATION_FAILED')
         # Validation exceptions prove rejection. I/O/SQLite failure can leave a
         # partial or complete store: report UNKNOWN and require status readback.
         unknown = mutation and (completed or attempted and
                   (getattr(error, 'may_have_written', False) or
-                   not isinstance(error, (UserStoreError, UnicodeError, json.JSONDecodeError))))
+                   not isinstance(error, (UserStoreError, UnicodeError, RecursionError, json.JSONDecodeError))))
         value = {'ok': False, 'code': code, 'retry_automatically': False, 'permissions': PERMISSIONS}
         if mutation:
             value['write_outcome'] = 'UNKNOWN' if unknown else 'NOT_WRITTEN'
             value['inspect_before_retry'] = unknown
         output = json.dumps(value, ensure_ascii=False, sort_keys=True, separators=(',', ':'))
-    sys.stdout.write(output + '\n')
+    if hasattr(sys.stdout, 'buffer'):
+        sys.stdout.buffer.write((output + '\n').encode('utf-8'))
+        sys.stdout.buffer.flush()
+    else:
+        sys.stdout.write(output + '\n')
+        sys.stdout.flush()
     return 0 if value.get('ok') else 10
 
 

@@ -6,6 +6,7 @@ Legacy cosmos.py search/context behavior and the source format stay unchanged.
 """
 
 from dataclasses import dataclass
+import json
 import math
 from numbers import Real
 import re
@@ -98,6 +99,17 @@ def cosine_similarity(one, two):
     return max(-1.0, min(1.0, score))
 
 
+def _tags_text(raw):
+    if isinstance(raw, str):
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, list):
+                return " ".join(str(t) for t in parsed)
+        except ValueError:
+            pass
+    return str(raw or "")
+
+
 def _current_text_matches(query, records):
     """Strong lexical evidence from current scoped rows, independent of FTS.
 
@@ -110,7 +122,7 @@ def _current_text_matches(query, records):
     matches = set()
     for mid, record in records.items():
         row = record["row"]
-        haystack = " ".join(row[key] for key in ("title", "content", "source", "tags")).casefold()
+        haystack = " ".join((row["title"], row["content"], row["source"], _tags_text(row["tags"]))).casefold()
         if folded_query in haystack or (tokens and all(token in haystack for token in tokens)):
             matches.add(mid)
     return matches

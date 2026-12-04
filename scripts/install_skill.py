@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import os
 from pathlib import Path
 import shutil
 
@@ -34,8 +35,17 @@ def install(destination, data_dir=None):
         manifest.append({"path": relative, "sha256": hashlib.sha256(target.read_bytes()).hexdigest()})
     (destination / "install-manifest.json").write_text(json.dumps({"format": "cosmos-skill-install-v1", "files": manifest}, indent=2) + "\n", encoding="utf-8")
     if bound:
-        binding=destination/'store-binding-v1.json'
-        binding.write_text(json.dumps({'format':'cosmos-skill-store-binding-v1','data_directory':str(bound)})+'\n');binding.chmod(0o600)
+        binding = destination / 'store-binding-v1.json'
+        data = (json.dumps({'format': 'cosmos-skill-store-binding-v1', 'data_directory': str(bound)}, ensure_ascii=False) + '\n').encode('utf-8')
+        flags = os.O_WRONLY | os.O_CREAT | os.O_EXCL | getattr(os, 'O_NOFOLLOW', 0)
+        fd = os.open(binding, flags, 0o600)
+        try:
+            with os.fdopen(fd, 'wb', closefd=False) as stream:
+                stream.write(data)
+                stream.flush()
+                os.fsync(stream.fileno())
+        finally:
+            os.close(fd)
     return {"installed": str(destination), "files": len(manifest), "database_included": False,
             "dependencies_downloaded": False, "existing_installation_modified": False}
 

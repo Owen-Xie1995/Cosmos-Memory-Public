@@ -6,24 +6,31 @@ import json
 import os
 from pathlib import Path
 import sqlite3
+import sys
 
 def inspect(database):
     p=Path(database)
-    if not p.is_absolute() or any(x.is_symlink() for x in (p,*p.parents)):
+    if not p.is_absolute() or '..' in p.parts or any(x.is_symlink() for x in (p,*p.parents)):
         raise ValueError('STORE_PATH_ALIAS_REJECTED')
     marker=p.parent/'synthetic-origin-v1.json'
     if not marker.is_file() or marker.is_symlink() or marker.stat().st_size>4096:
         raise ValueError('SYNTHETIC_STORE_MARKER_REQUIRED')
-    m=json.loads(marker.read_text())
+    m=json.loads(marker.read_text(encoding='utf-8'))
     if m!={'format':'cosmos-synthetic-store-v1','database':p.name,'synthetic':True}:
         raise ValueError('SYNTHETIC_STORE_MARKER_INVALID')
-    s=p.stat()
-    if not p.is_file() or s.st_size>32*1024*1024 or s.st_uid!=os.getuid() or s.st_nlink!=1 or s.st_mode&0o077:
+    if not p.is_file():
+        raise ValueError('STORE_FILE_UNSAFE')
+    s=p.lstat()
+    if s.st_size<100 or s.st_size>32*1024*1024 or s.st_uid!=os.getuid() or s.st_nlink!=1 or s.st_mode&0o077:
         raise ValueError('STORE_FILE_UNSAFE')
     if p.parent.stat().st_mode&0o077:
         raise ValueError('STORE_DIRECTORY_UNSAFE')
     if any(Path(str(p)+suffix).exists() or Path(str(p)+suffix).is_symlink() for suffix in ('-wal','-shm','-journal')):
         raise ValueError('STORE_RECOVERY_REQUIRED')
+    with p.open('rb') as header_stream:
+        header=header_stream.read(100)
+    if len(header)!=100 or header[:16]!=b'SQLite format 3\x00' or header[18:20]!=b'\x01\x01':
+        raise ValueError('STORE_INTEGRITY_FAILED')
     before=hashlib.sha256(p.read_bytes()).hexdigest()
     con=sqlite3.connect(p.as_uri()+'?mode=ro',uri=True,timeout=2)
     try:
@@ -50,5 +57,11 @@ if __name__=='__main__':
     args=parser.parse_args()
     try:result=inspect(args.database)
     except (ValueError,OSError,sqlite3.Error) as e:
-        result={'ok':False,'code':str(e) if isinstance(e,ValueError) else 'STORE_HEALTH_UNAVAILABLE'}
-    print(json.dumps(result,ensure_ascii=False));raise SystemExit(0 if result['ok'] else 10)
+        code=str(e) if isinstance(e,ValueError) and str(e).isupper() else 'STORE_HEALTH_UNAVAILABLE'
+        result={'ok':False,'code':code}
+    line=json.dumps(result,ensure_ascii=False)+'\n'
+    if hasattr(sys.stdout,'buffer'):
+        sys.stdout.buffer.write(line.encode('utf-8'));sys.stdout.buffer.flush()
+    else:
+        sys.stdout.write(line);sys.stdout.flush()
+    raise SystemExit(0 if result['ok'] else 10)

@@ -4,6 +4,7 @@ Uses the retained Core SQLite schema and SQLite backup API. No schema migration,
 model, source ingestion or external client modification occurs here. Rollback
 journal mode is supported; WAL is rejected without converting or deleting it.
 """
+from contextlib import closing
 from datetime import datetime, timezone
 import hashlib
 import json
@@ -29,8 +30,17 @@ def now():
     return datetime.now(timezone.utc).isoformat(timespec='seconds')
 
 
+def _valid_uuid(value):
+    if type(value) is not str:
+        return False
+    try:
+        return str(uuid.UUID(value)) == value
+    except (ValueError, AttributeError):
+        return False
+
+
 def _schema(database):
-    with retained._connection(database) as con:
+    with closing(retained._connection(database)) as con:
         version = con.execute('PRAGMA user_version').fetchone()[0]
         require(version == 0, 'USER_STORE_SCHEMA_INCOMPATIBLE')
         entries = [list(row) for row in con.execute("SELECT type,name,tbl_name,sql FROM sqlite_master WHERE name NOT LIKE 'sqlite_%' ORDER BY type,name")]
@@ -51,7 +61,7 @@ def inspect(database, *, recovery=False):
 def init_management(database, store_id):
     """Called only while the initializer exclusively owns its new directory."""
     database = safe_path(database)
-    require(type(store_id) is str and str(uuid.UUID(store_id)) == store_id, 'USER_STORE_ID_REQUIRED')
+    require(_valid_uuid(store_id), 'USER_STORE_ID_REQUIRED')
     detail = inspect(database)
     _, root = user_paths_for(database)
     require(not root.exists() and not root.is_symlink(), 'USER_STORE_ALREADY_MANAGED')
@@ -132,11 +142,12 @@ def _copy(source, destination, *, existing=False, fault=None):
         require(time.monotonic() < deadline, 'USER_STORE_BACKUP_TIMEOUT')
         if fault:
             fault('copy_progress')
-    with retained._connection(source) as src, sqlite3.connect(destination.as_uri() + '?mode=rw', uri=True, timeout=2) as dst:
-        dst.execute('PRAGMA trusted_schema=OFF')
-        dst.execute('PRAGMA synchronous=FULL')
-        dst.execute('PRAGMA busy_timeout=2000')
-        src.backup(dst, pages=16, progress=progress, sleep=.01)
+    with closing(retained._connection(source)) as src, closing(sqlite3.connect(destination.as_uri() + '?mode=rw', uri=True, timeout=2)) as dst:
+        with dst:
+            dst.execute('PRAGMA trusted_schema=OFF')
+            dst.execute('PRAGMA synchronous=FULL')
+            dst.execute('PRAGMA busy_timeout=2000')
+            src.backup(dst, pages=16, progress=progress, sleep=.01)
     fd = os.open(destination, os.O_RDONLY)
     try:
         os.fsync(fd)
@@ -191,12 +202,12 @@ def backup(database, request=None, *, fault=None):
         state = {**state, 'backups': [*state['backups'], record], 'phase': 'READY', 'pending': None}
         durable_json(root / 'transitions' / (transition['id'] + '.json'), {**transition, 'phase': 'BACKUP_SAVED', 'backup_id': record['id'], 'finished_at': now()})
         durable_json(root / 'state.json', state)
-        return {**_public(database, state, inspect(database), code='USER_STORE_BACKUP_SAVED'),
+        return {**_public(database, state, before, code='USER_STORE_BACKUP_SAVED'),
             'backup_id': record['id'], 'backup_sha256': record['sha256'], 'write_outcome': 'SUCCEEDED'}
 
 
 def _selected(root, state, backup_id):
-    require(type(backup_id) is str and str(uuid.UUID(backup_id)) == backup_id, 'USER_STORE_BACKUP_ID_REQUIRED')
+    require(_valid_uuid(backup_id), 'USER_STORE_BACKUP_ID_REQUIRED')
     record = next((b for b in state['backups'] if b['id'] == backup_id), None)
     require(record is not None, 'USER_STORE_BACKUP_NOT_FOUND')
     require(record.get('filename') == record['id'] + '.sqlite3', 'USER_STORE_BACKUP_PATH_INVALID')
@@ -227,12 +238,24 @@ def preview_restore(database, request):
             'requires_approval': True, 'same_database_path_and_inode': True}
 
 
+def _cleanup_staging(root, transition):
+    name = transition.get('candidate')
+    if type(name) is str and name == transition.get('id', '') + '.restore.sqlite3':
+        staged = root / 'staging' / name
+        if staged.is_file() and not staged.is_symlink():
+            try:
+                staged.unlink()
+            except OSError:
+                pass
+
+
 def _finish(database, root, state, transition, after, code, *, restored):
     durable_json(root / 'transitions' / (transition['id'] + '.json'),
         {**transition, 'phase': code, 'after': after, 'finished_at': now()})
     state = {**state, 'phase': 'READY', 'pending': None, 'identity': after['identity'],
         'generation': state['generation'] + (1 if restored else 0), 'schema': after['schema']}
     durable_json(root / 'state.json', state)
+    _cleanup_staging(root, transition)
     return {**_public(database, state, after, code=code), 'before_generation': state['generation'] - (1 if restored else 0),
         'bindings_path_unchanged': True, 'invalidate_derived_state': restored,
         'clients_must_revalidate_generation': restored, 'operation_replayed': False,
@@ -242,15 +265,16 @@ def _finish(database, root, state, transition, after, code, *, restored):
 def restore(database, request, *, fault=None):
     require(request.get('approved') is True, 'USER_STORE_APPROVAL_REQUIRED')
     token = request.get('preview_id')
-    require(type(token) is str and str(uuid.UUID(token)) == token, 'USER_STORE_PREVIEW_REQUIRED')
+    require(_valid_uuid(token), 'USER_STORE_PREVIEW_REQUIRED')
     database = safe_path(database)
     _, root = user_paths_for(database)
     with user_exclusive_lease(database, maintenance=True, expected_generation=request.get('expected_generation')) as state:
         _ready(database, state)
         require(len(state['backups']) < MAX_BACKUPS, 'USER_STORE_BACKUP_CAPACITY')
         preview_path = safe_path(root / 'previews' / (token + '.json'))
-        preview = json.loads(preview_path.read_text())
-        require(preview.get('format') == 'cosmos-user-restore-preview-v1' and not preview['used'] and time.time() < preview['expires_at'], 'USER_STORE_PREVIEW_EXPIRED')
+        preview = json.loads(preview_path.read_text(encoding='utf-8'))
+        require(type(preview) is dict and preview.get('format') == 'cosmos-user-restore-preview-v1'
+                and not preview.get('used') and time.time() < preview.get('expires_at', 0), 'USER_STORE_PREVIEW_EXPIRED')
         before = inspect(database)
         require(before == preview['before'] and state['generation'] == preview['generation'], 'USER_STORE_CHANGED_REVIEW_AGAIN')
         record, selected, selected_detail = _selected(root, state, preview['backup_id'])
@@ -263,6 +287,7 @@ def restore(database, request, *, fault=None):
         safeguard = _make_backup(database, root, state, before, transition, fault=fault)
         state['backups'] = [*state['backups'], safeguard]
         transition['safeguard_backup_id'] = safeguard['id']
+        _save(root, state)
         candidate = root / 'staging' / (transition['id'] + '.restore.sqlite3')
         _copy(selected, candidate, fault=fault)
         after_candidate = inspect(candidate)
@@ -286,8 +311,9 @@ def recover(database, request):
     current_state=read_user_state(database)
     require(current_state is not None,'USER_STORE_MANAGEMENT_MISSING')
     _expected(request,current_state)
+    journal = Path(str(database) + '-journal')
     require(current_state.get('phase')!='READY' or current_state.get('pending') is not None or
-            probe_user_lease(database) in ('stale','incomplete') or Path(str(database)+'-journal').exists(),
+            probe_user_lease(database) in ('stale','incomplete') or journal.exists() or journal.is_symlink(),
             'USER_STORE_NO_RECOVERY_REQUIRED')
     with user_exclusive_lease(database, maintenance=True, recovery=True,expected_generation=request.get('expected_generation')) as state:
         # SQLite performs its own interrupted rollback. We never unlink or edit
@@ -309,7 +335,8 @@ def recover(database, request):
         require(transition['action'] == 'restore', 'USER_STORE_RECOVERY_OUTCOME_UNKNOWN')
         old = transition['before']['logical_sha256']
         candidate = transition.get('candidate_detail')
-        if candidate and current['logical_sha256'] == candidate['logical_sha256'] and current['schema'] == candidate['schema']:
+        activated = transition.get('phase') == 'ACTIVATING'
+        if candidate and current['logical_sha256'] == candidate['logical_sha256'] and current['schema'] == candidate['schema'] and (old != candidate['logical_sha256'] or activated):
             return _finish(database, root, state, transition, current, 'USER_STORE_RESTORE_COMPLETED_RECOVERED', restored=True)
         require(current['logical_sha256'] == old and current['schema'] == transition['before']['schema'], 'USER_STORE_RECOVERY_OUTCOME_UNKNOWN')
         return _finish(database, root, state, transition, current, 'USER_STORE_RESTORE_ABORTED_ORIGINAL_RETAINED', restored=False)

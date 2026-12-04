@@ -236,4 +236,55 @@ class Local13ConcurrencyTests(unittest.TestCase):
         records=self.skill({'action':'list'})['records'];self.assertEqual(len(records),1)
         self.assertEqual(records[0]['id'],self.row['id']);self.assertEqual(records[0]['row_version'],self.row['row_version'])
 
+    def test_mcp_rejects_idless_mutations_unhashable_tool_and_empty_query(self):
+        for entry in (MCP, ADAPTERS / 'mcp_runtime.py'):
+            messages=[
+                {'jsonrpc':'2.0','id':1,'method':'initialize','params':{'protocolVersion':'2025-11-25'}},
+                {'jsonrpc':'2.0','method':'tools/call','params':{'name':'cosmos_save_draft','arguments':{'request_id':'idless-save','memory':{'title':'Should not write','content':'ID-less call must never mutate.','source':'synthetic:local13/idless'}}}},
+                {'jsonrpc':'2.0','id':2,'method':'tools/call','params':{'name':['not-a-string'],'arguments':{}}},
+                {'jsonrpc':'2.0','id':3,'method':'tools/call','params':{'name':'cosmos_search','arguments':{'query':'   '}}},
+            ]
+            result=subprocess.run([sys.executable,'-I','-S','-B',str(entry),'--database',str(self.db),'--project',PROJECT],
+                input=''.join(json.dumps(m)+'\n' for m in messages),text=True,encoding='utf-8',capture_output=True,timeout=15,env=self.environment)
+            self.assertEqual(result.returncode,0,result.stderr)
+            responses=[json.loads(line) for line in result.stdout.splitlines()]
+            self.assertEqual(len(responses),4,responses)
+            self.assertEqual(responses[1]['error']['code'],-32600)
+            self.assertEqual(responses[2]['id'],2);self.assertEqual(responses[2]['error']['code'],-32602)
+            self.assertEqual(responses[3]['id'],3);self.assertEqual(responses[3]['error']['code'],-32602)
+        self.assertEqual(len(self.skill({'action':'list'})['records']),1)
+
+    def test_dash_prefixed_text_and_two_char_cjk_product_recall(self):
+        saved=subprocess.run([sys.executable,'-I','-S','-B',str(SKILL),'--data-dir',str(self.store),
+            '--store-id',self.binding['store_id'],'--generation',str(self.binding['generation']),
+            'remember','--project',PROJECT,'--title','- 星門檢查清單',
+            '--content','- 第一步：核對星門連線與來源雜湊。','--source','synthetic:local13/dash-cjk'],
+            text=True,encoding='utf-8',capture_output=True,timeout=15,env=self.environment)
+        self.assertEqual(saved.returncode,0,saved.stderr)
+        recalled=self.skill({'action':'recall','strategy':'product_v1','query':'星門','budget':6000})
+        self.assertEqual(len(recalled['records']),1,recalled)
+        self.assertIn('星門',recalled['records'][0]['title'])
+
+    def test_local_import_reader_enforces_checks_under_python_optimized_mode(self):
+        target=self.base/'not-a-db.sqlite3';target.write_bytes(b'plain text');target.chmod(0o600)
+        alias=self.base/'alias.sqlite3';alias.symlink_to(self.db)
+        reader=ADAPTERS/'local_import_reader.py'
+        for bad in (target, alias):
+            res=subprocess.run([sys.executable,'-O','-I','-S','-B',str(reader)],
+                input=json.dumps({'source_database':str(bad)}),text=True,encoding='utf-8',capture_output=True,timeout=15,env=self.environment)
+            self.assertEqual(res.returncode,10,res.stdout+res.stderr)
+            self.assertEqual(json.loads(res.stdout)['code'],'IMPORT_DATABASE_REJECTED')
+
+    def test_incomplete_lease_and_corrupt_owner_record_are_recoverable(self):
+        lease=self.store/'.cosmos-user-management'/'operation.lock'
+        lease.mkdir(mode=0o700)
+        self.assertTrue(user_recovery.dispatch(str(self.db),{'action':'status'})['recovery_required'])
+        recovered=user_recovery.dispatch(str(self.db),{'action':'recover','approved':True})
+        self.assertTrue(recovered['ok'],recovered)
+        lease.mkdir(mode=0o700)
+        lock=lease/'owner.lock';lock.write_bytes(b'1');lock.chmod(0o600)
+        corrupt=lease/'owner.json';corrupt.write_text('{truncated-json',encoding='utf-8');corrupt.chmod(0o600)
+        recovered2=user_recovery.dispatch(str(self.db),{'action':'recover','approved':True})
+        self.assertTrue(recovered2['ok'],recovered2)
+
 if __name__=='__main__':unittest.main()

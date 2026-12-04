@@ -129,11 +129,14 @@ def _tokenize(tokenizer, text, *, offsets=False, special=True):
             start, end = _plain_list(span)
             if (isinstance(start, bool) or isinstance(end, bool)
                     or not isinstance(start, int) or not isinstance(end, int)
-                    or not 0 <= start < end <= len(text)
+                    or not 0 <= start <= end <= len(text)
                     or start < previous_start or end < previous_end):
                 raise ValueError("Invalid character offsets")
-            checked.append((start, end))
+            if start < end:
+                checked.append((start, end))
             previous_start, previous_end = start, end
+        if not checked:
+            raise ValueError("Missing non-empty character offsets")
         return checked
     except Exception:
         raise InvalidInputError(
@@ -350,17 +353,39 @@ class LocalE5Adapter:
         chunks, start = [], 0
         while start < len(text):
             first = bisect_right(ends, start)
+            if first >= len(spans):
+                # Only tokenizer-ignored trailing whitespace remains.
+                if chunks:
+                    tail = text[chunks[-1].char_start:len(text)]
+                    count = _tokenize(self._tokenizer, PASSAGE_PREFIX + tail)
+                    if count <= self._max_tokens:
+                        chunks[-1] = TextChunk(chunks[-1].index, tail, chunks[-1].char_start, len(text), count)
+                        break
+                tail = text[start:len(text)]
+                count = _tokenize(self._tokenizer, PASSAGE_PREFIX + tail)
+                if count <= self._max_tokens:
+                    chunks.append(TextChunk(len(chunks), tail, start, len(text), count))
+                    break
+                raise InvalidInputError(
+                    "A passage unit cannot fit the token budget with the E5 prefix; "
+                    "no text was silently discarded."
+                )
             # Include trailing tokenizer-ignored whitespace with the last chunk.
             last = min(len(spans), first + self._max_tokens)
             accepted = None
+            min_end = chunks[-1].char_end if chunks else 0
             while last > first:
                 end = len(text) if last == len(spans) else spans[last - 1][1]
                 count = _tokenize(self._tokenizer, PASSAGE_PREFIX + text[start:end])
-                if end > start and count <= self._max_tokens:
+                if end > start and end > min_end and count <= self._max_tokens:
                     accepted = TextChunk(len(chunks), text[start:end], start, end, count)
                     break
                 last -= 1
             if accepted is None:
+                if chunks and start < chunks[-1].char_end:
+                    # Drop overlap when multi-token boundaries prevent advancing char_end.
+                    start = chunks[-1].char_end
+                    continue
                 raise InvalidInputError(
                     "A passage unit cannot fit the token budget with the E5 prefix; "
                     "no text was silently discarded."

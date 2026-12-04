@@ -101,8 +101,10 @@ def lexical_score(query_features, row):
     title_hits = sum(token in title for token in latin) + sum(pair in title for pair in pairs)
     title_coverage = title_hits / literal_count if literal_count else 0
     # Isolated generic fragments are candidates at most, not sufficient recall.
-    # Explicit glossary aliases count as lexical evidence across languages.
-    supported = bool(latin_hits or len(pair_hits) >= 2 or concept_hits and concept_coverage >= .5)
+    # A single non-generic 2-character CJK compound matches when it is the full
+    # CJK query term; explicit glossary aliases count across languages.
+    pair_ok = len(pair_hits) >= (1 if len(pairs) == 1 else 2)
+    supported = bool(latin_hits or pair_ok or concept_hits and concept_coverage >= .5)
     score = 4 * literal_coverage + 8 * concept_coverage + 2 * title_coverage
     if query and query in body:
         score += 2
@@ -171,12 +173,20 @@ def recall(database, project, request):
         eligible = {mid: row for mid, row in all_by_id.items() if all(tag in json.loads(row['tags']) for tag in filters)}
         conflict_ids = {mid for link in saved_links if link['relation'] == 'contradicts' for mid in (link['from_id'], link['to_id'])}
         query_terms = features(query)
+        q_norm, q_latin, q_pairs, q_concepts = query_terms
+        conflict_only_words = frozenset(('conflict', 'conflicts', 'contradict', 'contradicts', 'contradiction', 'contradictions'))
+        conflict_only_cjk = frozenset(('矛盾', '衝突', '冲突'))
+        has_subject_terms = bool((q_latin - conflict_only_words) or (q_pairs - conflict_only_cjk) or q_concepts)
         ranked = {}
         for mid, row in eligible.items():
             score, supported, evidence = lexical_score(query_terms, row)
             if relationship_scope == 'conflicts':
-                supported = mid in conflict_ids
-                score = max(score, 1) if supported else 0
+                if mid not in conflict_ids:
+                    supported = False
+                    score = 0
+                elif not has_subject_terms:
+                    supported = True
+                    score = max(score, 1)
                 evidence['saved_relationship_filter'] = 'contradicts'
             if supported:
                 ranked[mid] = (score, evidence)
@@ -191,10 +201,13 @@ def recall(database, project, request):
             visited.add(old)
             for newer in graph[old]['superseded_by']:
                 if newer in eligible and (relationship_scope != 'conflicts' or newer in conflict_ids):
-                    inherited = ranked[old][0] * .9
+                    inherited = round(ranked[old][0] * .9, 6)
                     if newer not in ranked:
-                        ranked[newer] = (round(inherited, 6), {'saved_version_successor_of': old, 'literal_terms': [], 'glossary_concepts': []})
-                    queue.append(newer)
+                        ranked[newer] = (inherited, {'saved_version_successor_of': old, 'literal_terms': [], 'glossary_concepts': []})
+                        queue.append(newer)
+                    elif inherited > ranked[newer][0]:
+                        ranked[newer] = (inherited, {**ranked[newer][1], 'saved_version_successor_of': old})
+                        queue.append(newer)
         ranked_rows = [(mid, value) for mid, value in ranked.items() if version_scope == 'history' or graph[mid]['state'] not in ('superseded','ambiguous_cycle')]
         ranked_rows.sort(key=lambda item: (-item[1][0], item[0]))
         result = {'ok': True, 'code': 'PRODUCT_RECALL_READ', 'format': 'cosmos-product-recall-v1',
@@ -224,6 +237,7 @@ def recall(database, project, request):
                     break
                 result['characters'] = size
         selected = []
+        consumed = 0
         for mid, (score, evidence) in page:
             source = store.record(con, eligible[mid])
             # The complete ledger is available from cosmos_show. Recall carries
@@ -236,9 +250,11 @@ def recall(database, project, request):
             finish([*selected, source])
             if len(store.encoded(result)) <= budget:
                 selected.append(source)
+                consumed += 1
             else:
-                result['skipped_for_budget'] += 1
-        result['next_cursor'] = cursor + len(page) if cursor + len(page) < len(ranked_rows) else None
+                result['skipped_for_budget'] = len(page) - consumed
+                break
+        result['next_cursor'] = cursor + consumed if consumed > 0 and cursor + consumed < len(ranked_rows) else None
         result['truncated'] = bool(result['skipped_for_budget'] or result['next_cursor'] is not None)
         finish(selected)
         store.require(len(store.encoded(result)) <= budget, 'BUDGET_TOO_SMALL')

@@ -146,6 +146,17 @@ def iter_memories(con, galaxy=None, status=None):
     return con.execute(sql + " ORDER BY updated_at DESC,id", params)
 
 
+def _tags_text(raw):
+    if isinstance(raw, str):
+        try:
+            parsed = json.loads(raw)
+            if isinstance(parsed, list):
+                return " ".join(str(t) for t in parsed)
+        except ValueError:
+            pass
+    return str(raw or "")
+
+
 def iter_search(con, query, galaxy=None, status=None):
     """Yield ranked FTS hits, then complete Unicode substring matches."""
     tokens = re.findall(r"\w+", query, re.UNICODE)
@@ -177,7 +188,7 @@ def iter_search(con, query, galaxy=None, status=None):
     for row in iter_memories(con, galaxy, status):
         if row["id"] in seen:
             continue
-        hay = " ".join([row["title"], row["content"], row["source"], row["tags"]]).casefold()
+        hay = " ".join([row["title"], row["content"], row["source"], _tags_text(row["tags"])]).casefold()
         if folded_query in hay or (folded_tokens and all(t in hay for t in folded_tokens)):
             yield row
 
@@ -419,13 +430,21 @@ def layout_embeddings_pca(rows, path):
         import numpy as np
     except ImportError as exc:
         raise ValueError('Vector PCA layout requires NumPy (pip install numpy); default 3D demo does not.') from exc
+    raw_vecs = [vectors[n['id']] for n in rows]
+    if any(not isinstance(vec, list) or any(isinstance(v, bool) for v in vec) for vec in raw_vecs):
+        raise ValueError('Invalid embedding vectors: expected numeric lists without booleans')
     try:
-        X=np.array([vectors[n['id']] for n in rows],dtype=float)
+        X=np.array(raw_vecs,dtype=float)
     except (ValueError,TypeError) as exc:
         raise ValueError('Invalid embedding vectors: '+str(exc)) from exc
     if X.ndim!=2 or X.shape[1]<3 or not np.isfinite(X).all():
         raise ValueError('Vectors must be same length (>=3) and contain only finite numbers')
-    dim=int(X.shape[1]);X-=X.mean(axis=0,keepdims=True)
+    dim=int(X.shape[1])
+    # Scale before centering/SVD so huge finite floats (e.g. 1e308) cannot overflow.
+    max_abs=float(np.max(np.abs(X)))
+    if max_abs>0:
+        X=X/max_abs
+    X-=X.mean(axis=0,keepdims=True)
     # PCA is a projection for display, not a nearest-neighbor index.
     _u,_s,Vt=np.linalg.svd(X,full_matrices=False)
     comp=Vt[:3,:]

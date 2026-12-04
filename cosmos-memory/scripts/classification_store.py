@@ -61,7 +61,10 @@ def schema(con):
     con.execute('CREATE INDEX IF NOT EXISTS ix_classification_memory ON classification_proposal(memory_id,created_at)')
     # Early local.10 candidates cached full source-bearing responses. Replace
     # those caches with references inside this same Core transaction.
-    for row in con.execute('SELECT request_id,result FROM classification_request').fetchall():
+    for row in con.execute(
+        'SELECT request_id,result FROM classification_request WHERE result NOT LIKE ?',
+        ('%"' + REQUEST_REFERENCE_FORMAT + '"%',),
+    ).fetchall():
         value=json.loads(row['result'])
         if value.get('format')!=REQUEST_REFERENCE_FORMAT:
             con.execute('UPDATE classification_request SET result=? WHERE request_id=?',
@@ -75,13 +78,13 @@ def connection(database, write=False):
     path = checked_database(database)
     # Opening an existing store never initializes a replacement or default DB.
     con = sqlite3.connect(path.as_uri() + ('?mode=rw' if write else '?mode=ro'), uri=True)
-    con.row_factory = sqlite3.Row
-    con.execute('PRAGMA foreign_keys=ON')
-    con.execute('PRAGMA trusted_schema=OFF')
-    if write:
-        con.execute('PRAGMA secure_delete=ON')
-    con.execute('PRAGMA busy_timeout=3000')
     try:
+        con.row_factory = sqlite3.Row
+        con.execute('PRAGMA busy_timeout=3000')
+        con.execute('PRAGMA foreign_keys=ON')
+        con.execute('PRAGMA trusted_schema=OFF')
+        if write:
+            con.execute('PRAGMA secure_delete=ON')
         require({'memory','link','audit'} <= {r[0] for r in con.execute("SELECT name FROM sqlite_master WHERE type='table'")}, 'CORE_SCHEMA_REQUIRED')
         con.execute('BEGIN IMMEDIATE' if write else 'BEGIN')
         if write:
@@ -90,7 +93,10 @@ def connection(database, write=False):
         if write:
             con.commit()
     except BaseException:
-        con.rollback()
+        try:
+            con.rollback()
+        except sqlite3.Error:
+            pass
         raise
     finally:
         con.close()
@@ -129,7 +135,7 @@ def record(con, raw):
     item = core.display(raw)
     item.update(memory_id=raw['id'], row_version=version(raw), classification=None, analysis=None)
     if tables_exist(con):
-        saved = con.execute("SELECT * FROM classification_proposal WHERE memory_id=? AND status='saved' ORDER BY reviewed_at DESC,proposal_id DESC LIMIT 1", (raw['id'],)).fetchone()
+        saved = con.execute("SELECT * FROM classification_proposal WHERE memory_id=? AND project=? AND status='saved' ORDER BY reviewed_at DESC,proposal_id DESC LIMIT 1", (raw['id'], raw['galaxy'])).fetchone()
         if saved and payload_in_scope(con,raw['galaxy'],json.loads(saved['payload'])):
             item['analysis'] = proposal_row(saved)
             item['classification'] = item['analysis']['classification']
@@ -315,6 +321,19 @@ def read(database,project,request):
     with connection(database) as con:
         if action=='show':
             return {'ok':True,'code':'MEMORY_READ','record':record(con,raw_record(con,project,request.get('memory_id')))}
+        if action=='versions':
+            mid=request.get('memory_id')
+            raw_record(con,project,mid)
+            links=[]
+            truncated=False
+            for link in con.execute("SELECT l.* FROM link l JOIN memory a ON a.id=l.from_id JOIN memory b ON b.id=l.to_id WHERE a.galaxy=? AND b.galaxy=? AND a.status IN ('draft','confirmed') AND b.status IN ('draft','confirmed') AND a.privacy IN ('public','internal','private') AND b.privacy IN ('public','internal','private') AND (l.from_id=? OR l.to_id=?) ORDER BY l.created_at,l.from_id,l.to_id LIMIT 101",(project,project,mid,mid)):
+                if len(links)==100:
+                    truncated=True
+                    break
+                a=raw_record(con,project,link['from_id']); b=raw_record(con,project,link['to_id'])
+                item=dict(link); item.update(from_row_version=version(a),to_row_version=version(b),link_version=relation_source_version(NAMESPACE,dict(link),version(a),version(b)),status='saved',assessment='Unassessed')
+                links.append(item)
+            return {'ok':True,'code':'VERSION_RELATIONS_READ','memory_id':mid,'links':links,'limit':100,'truncated':truncated,'direction':'supersedes: newer -> older'}
         limit=request.get('limit',20)
         cursor=request.get('cursor',0)
         require(type(limit) is int and 1<=limit<=50 and type(cursor) is int and 0<=cursor<=2000,'READ_LIMIT_INVALID')
@@ -337,19 +356,6 @@ def read(database,project,request):
                     if tag.startswith(('domain:','topic:','subtopic:')):
                         counts[tag]=counts.get(tag,0)+1
             return {'ok':True,'code':'CATEGORIES_READ','categories':[{'tag':k,'count':v} for k,v in sorted(counts.items())],'memory_count':len(rows)}
-        if action=='versions':
-            mid=request.get('memory_id')
-            raw_record(con,project,mid)
-            links=[]
-            truncated=False
-            for link in con.execute("SELECT l.* FROM link l JOIN memory a ON a.id=l.from_id JOIN memory b ON b.id=l.to_id WHERE a.galaxy=? AND b.galaxy=? AND a.status IN ('draft','confirmed') AND b.status IN ('draft','confirmed') AND a.privacy IN ('public','internal','private') AND b.privacy IN ('public','internal','private') AND (l.from_id=? OR l.to_id=?) ORDER BY l.created_at,l.from_id,l.to_id LIMIT 101",(project,project,mid,mid)):
-                if len(links)==100:
-                    truncated=True
-                    break
-                a=raw_record(con,project,link['from_id']); b=raw_record(con,project,link['to_id'])
-                item=dict(link); item.update(from_row_version=version(a),to_row_version=version(b),link_version=relation_source_version(NAMESPACE,dict(link),version(a),version(b)),status='saved',assessment='Unassessed')
-                links.append(item)
-            return {'ok':True,'code':'VERSION_RELATIONS_READ','memory_id':mid,'links':links,'limit':100,'truncated':truncated,'direction':'supersedes: newer -> older'}
         records=[record(con,row) for row in rows[cursor:cursor+limit]]
         proposals=[]
         if tables_exist(con):

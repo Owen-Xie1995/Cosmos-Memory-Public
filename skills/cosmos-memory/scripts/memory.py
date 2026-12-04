@@ -5,7 +5,7 @@ The installer bundles Core under scripts/core; repository execution resolves
 the same source files. No engine, model client, or database schema is added.
 """
 import argparse
-from contextlib import ExitStack
+from contextlib import ExitStack, closing
 from dataclasses import asdict
 import hashlib
 import json
@@ -131,11 +131,14 @@ runpy.run_path(str(core), run_name='__main__')
     finally:
         if proc.poll() is None:
             proc.kill()
-        proc.wait(timeout=2)
-        for pipe in (proc.stdout, proc.stderr):
-            pipe.close()
+        try:
+            proc.wait(timeout=2)
+        except subprocess.TimeoutExpired:
+            pass
         for thread in threads:
             thread.join(timeout=1)
+        for pipe in (proc.stdout, proc.stderr):
+            pipe.close()
 
 
 def read_store(directory):
@@ -147,9 +150,10 @@ def read_store(directory):
     require(data == {"format": FORMAT, "database": DATABASE, "state": "ready"}, "STORE_IDENTITY_INVALID")
     with database.open("rb") as stream:
         require(stream.read(16) == b"SQLite format 3\x00", "DATABASE_FORMAT_INVALID")
-    require(not any(Path(str(database) + ext).exists() for ext in ("-journal", "-wal", "-shm")),
+    require(not any(Path(str(database) + ext).exists() or Path(str(database) + ext).is_symlink()
+                    for ext in ("-journal", "-wal", "-shm")),
             "DATABASE_BUSY_OR_RECOVERY_REQUIRED")
-    with sqlite3.connect(database.as_uri() + "?mode=ro", uri=True) as con:
+    with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as con:
         con.execute("PRAGMA query_only=ON")
         con.execute("PRAGMA trusted_schema=OFF")
         require(con.execute("PRAGMA quick_check").fetchall() == [("ok",)], "DATABASE_INTEGRITY_FAILED")
@@ -179,7 +183,7 @@ def initialize(directory):
 
 def record(database, memory_id, project):
     require(ID.fullmatch(memory_id) is not None, "INVALID_MEMORY_ID")
-    with sqlite3.connect(database.as_uri() + "?mode=ro", uri=True) as con:
+    with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as con:
         con.row_factory = sqlite3.Row
         con.execute("PRAGMA query_only=ON")
         con.execute("PRAGMA trusted_schema=OFF")
@@ -362,7 +366,8 @@ def classified_read(database, args, project, filters):
         after_identity = database.stat()
         require((before_identity.st_dev, before_identity.st_ino) == (after_identity.st_dev, after_identity.st_ino)
                 and before_hash == hashlib.sha256(database.read_bytes()).hexdigest()
-                and not any(Path(str(database) + suffix).exists() for suffix in ("-journal", "-wal", "-shm")),
+                and not any(Path(str(database) + suffix).exists() or Path(str(database) + suffix).is_symlink()
+                            for suffix in ("-journal", "-wal", "-shm")),
                 "CLASSIFICATION_SOURCE_CHANGED_DURING_READ")
         if args.command == "list" or args.format == "json":
             value["source_sha256"] = before_hash
@@ -427,9 +432,13 @@ def main():
         expected_binding={"store_id":args.store_id,"generation":args.generation} if args.store_id is not None else None
         bound=Path(__file__).resolve().parents[1]/'store-binding-v1.json'
         bound_directory=None
-        if not args.data_dir and not os.environ.get('COSMOS_MEMORY_HOME') and bound.exists():
+        if not args.data_dir and not os.environ.get('COSMOS_MEMORY_HOME') and (bound.exists() or bound.is_symlink()):
             require(bound.is_file() and not bound.is_symlink() and bound.stat().st_size<=4096,'SKILL_BINDING_INVALID')
-            value=json.loads(bound.read_text());require(set(value)=={'format','data_directory'} and value['format']=='cosmos-skill-store-binding-v1','SKILL_BINDING_INVALID')
+            value=json.loads(bound.read_text(encoding='utf-8'))
+            require(type(value) is dict and set(value)=={'format','data_directory'}
+                    and value['format']=='cosmos-skill-store-binding-v1'
+                    and type(value['data_directory']) is str and bool(value['data_directory'].strip()),
+                    'SKILL_BINDING_INVALID')
             bound_directory=value['data_directory']
         raw = args.data_dir or bound_directory or default_directory()
         require(Path(raw).expanduser().is_absolute(), "ABSOLUTE_DATA_DIRECTORY_REQUIRED")
@@ -470,7 +479,7 @@ def main():
                 sys.stderr.buffer.write(errors)
                 return code
             if args.command == "projects" or (args.command == "list" and args.brief):
-                with sqlite3.connect(database.as_uri() + "?mode=ro", uri=True) as con:
+                with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as con:
                     con.row_factory = sqlite3.Row
                     con.execute("PRAGMA query_only=ON")
                     con.execute("PRAGMA trusted_schema=OFF")
@@ -483,25 +492,25 @@ def main():
                 print(json.dumps(records, ensure_ascii=False, indent=2))
                 return 0
             if args.command == "list":
-                arguments = ["list", "--galaxy", project]
+                arguments = ["list", f"--galaxy={project}"]
                 if args.status:
-                    arguments += ["--status", args.status]
+                    arguments.append(f"--status={args.status}")
             elif args.command == "remember":
                 if type(state) is dict and state.get('synthetic') is False:
-                    with sqlite3.connect(database.as_uri()+"?mode=ro",uri=True) as capacity:
+                    with closing(sqlite3.connect(database.as_uri()+"?mode=ro",uri=True)) as capacity:
                         capacity.execute('PRAGMA query_only=ON')
                         require(capacity.execute('SELECT COUNT(*) FROM memory').fetchone()[0] < 2000,"MEMORY_CAPACITY_LIMIT")
-                arguments = ["add", "--galaxy", project, "--kind", args.kind, "--title", nonempty(args.title),
-                             "--content", nonempty(args.content), "--source", nonempty(args.source), "--privacy", "private"]
+                arguments = ["add", f"--galaxy={project}", f"--kind={args.kind}", f"--title={nonempty(args.title)}",
+                             f"--content={nonempty(args.content)}", f"--source={nonempty(args.source)}", "--privacy=private"]
                 if args.tags:
                     tags = [tag.strip() for tag in args.tags.split(',')]
-                    require(len(tags) <= 20 and all(tag and len(tag) <= 60 and not re.search(r"[\r\n]", tag) for tag in tags), "INVALID_TAGS")
-                    arguments += ["--tags", ','.join(tags)]
+                    require(len(tags) <= 20 and all(tag and len(tag) <= 60 and not re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\r\n]", tag) for tag in tags), "INVALID_TAGS")
+                    arguments.append(f"--tags={','.join(tags)}")
             elif args.command == "context":
                 require(150 <= args.budget <= 64000 and 1 <= args.top_k <= 32, "CONTEXT_LIMIT")
-                arguments = ["context", "--mode", "lexical", "--index", str(directory / "unbuilt-sidecar.sqlite3"),
-                             "--galaxy", project, "--query", nonempty(args.query), "--budget", str(args.budget),
-                             "--top-k", str(args.top_k), "--format", args.format, "--include-private", "--include-internal"]
+                arguments = ["context", "--mode=lexical", f"--index={directory / 'unbuilt-sidecar.sqlite3'}",
+                             f"--galaxy={project}", f"--query={nonempty(args.query)}", f"--budget={args.budget}",
+                             f"--top-k={args.top_k}", f"--format={args.format}", "--include-private", "--include-internal"]
                 if not args.confirmed_only:
                     arguments.append("--include-draft")
             elif args.command in ("show", "confirm", "delete"):
@@ -510,14 +519,14 @@ def main():
                     require(saved["status"] == "draft", "DRAFT_REQUIRED")
                 if args.command == "delete":
                     require(args.yes, "EXPLICIT_DELETION_REQUIRED")
-                arguments = [{"show": "show", "confirm": "approve", "delete": "delete"}[args.command], "--id", args.id]
+                arguments = [{"show": "show", "confirm": "approve", "delete": "delete"}[args.command], f"--id={args.id}"]
                 if args.command == "delete":
                     arguments.append("--yes")
             else:
                 record(database, args.from_id, project)
                 record(database, args.to_id, project)
                 require(args.from_id != args.to_id, "DISTINCT_ENDPOINTS_REQUIRED")
-                arguments = ["relate", "--from", args.from_id, "--to", args.to_id, "--relation", args.relation]
+                arguments = ["relate", f"--from={args.from_id}", f"--to={args.to_id}", f"--relation={args.relation}"]
             code, output, errors = bounded_core(database, arguments)
         sys.stdout.buffer.write(output)
         sys.stderr.buffer.write(errors)

@@ -57,9 +57,10 @@ def execute(database,project,request,*,expected_store_binding=None):
                         size=len(encoded(value))
                         if value['characters']==size:break
                         value['characters']=size
-                    if len(encoded(value))>clean.get('budget',6000):
+                    budget_limit=clean.get('budget',6000)
+                    if type(budget_limit) is int and len(encoded(value))>budget_limit:
                         raise ClassificationError('USER_STORE_CONTEXT_BUDGET_NEEDS_MORE_ROOM')
-        if len(encoded(value).encode())>MAX_OUTPUT:
+        if len(encoded(value).encode('utf-8'))>MAX_OUTPUT:
             raise ClassificationError('OUTPUT_LIMIT_NO_RETRY')
         return value
     except (ClassificationError,ValueError,TypeError,OSError,sqlite3.Error) as exc:
@@ -73,6 +74,14 @@ def execute(database,project,request,*,expected_store_binding=None):
                    {'write_outcome':'NOT_WRITTEN'} if mutation else {}),
                 **({'requires_scope_readback':True} if code.startswith('USER_STORE_BINDING_') else {})}
 
+def _write_stdout(line):
+    if hasattr(sys.stdout,'buffer'):
+        sys.stdout.buffer.write(line.encode('utf-8'))
+        sys.stdout.buffer.flush()
+    else:
+        sys.stdout.write(line)
+        sys.stdout.flush()
+
 def main():
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--database',required=True)
@@ -81,11 +90,11 @@ def main():
     try:
         raw=sys.stdin.buffer.read(MAX_INPUT+1)
         if len(raw)>MAX_INPUT:raise ClassificationError('INPUT_LIMIT')
-        request=strict_json(raw)
+        request=strict_json(raw.decode('utf-8','strict'))
         value=execute(args.database,args.project,request)
-    except (ValueError,ClassificationError):
+    except (ValueError,UnicodeError,RecursionError,ClassificationError):
         value={'ok':False,'code':'INVALID_BOUNDED_JSON_REQUEST','retry_automatically':False}
-    sys.stdout.write(encoded(value)+'\n')
+    _write_stdout(encoded(value)+'\n')
     return 0 if value['ok'] else 10
 
 if __name__=='__main__':raise SystemExit(main())

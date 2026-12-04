@@ -41,10 +41,10 @@ def main():
     try:
         raw=sys.stdin.buffer.read(MAX_INPUT+1)
         if len(raw)>MAX_INPUT:raise ClassificationError('INPUT_LIMIT')
-        value=execute(args.database,args.project,strict_json(raw))
-    except (ValueError,ClassificationError):
+        value=execute(args.database,args.project,strict_json(raw.decode('utf-8','strict')))
+    except (ValueError,UnicodeError,RecursionError,ClassificationError):
         value={'ok':False,'code':'INVALID_BOUNDED_JSON_REQUEST','retry_automatically':False}
-    sys.stdout.write(encoded(value)+'\n')
+    _legacy._write_stdout(encoded(value)+'\n')
     return 0 if value['ok'] else 10
 
 

@@ -132,8 +132,10 @@ def prepare(request):
         return result
     require(type(entry) is dict and set(entry) == {'command', 'args'} and
             type(entry['command']) is str and 0 < len(entry['command']) < 4096 and
+            not re.search(r'[\x00-\x1f]', entry['command']) and
             type(entry['args']) is list and len(entry['args']) <= 16 and
-            all(type(a) is str and len(a) < 4096 for a in entry['args']), 'CLIENT_ENTRY_INVALID')
+            all(type(a) is str and len(a) < 4096 and not re.search(r'[\x00-\x1f]', a) for a in entry['args']),
+            'CLIENT_ENTRY_INVALID')
     if operation=='revoke':
         if current is None:return {**result,'code':'CLIENT_ALREADY_REVOKED','unchanged':True,'proposed_content':source,'before_entry':None,'after_entry':None,'before_text':'','after_text':''}
         require(current==entry,'CLIENT_OWNED_ENTRY_CHANGED_REVIEW_REQUIRED')
@@ -175,7 +177,13 @@ if __name__ == '__main__':
     try:
         raw = sys.stdin.buffer.read(LIMIT + 1)
         require(len(raw) <= LIMIT, 'CLIENT_CONFIG_LIMIT')
-        value = prepare(strict_json(raw.decode('utf-8')))
-    except (ValueError, TypeError, KeyError, IndexError) as error:
+        value = prepare(strict_json(raw.decode('utf-8', 'strict')))
+    except (ValueError, UnicodeError, RecursionError, TypeError, KeyError, IndexError) as error:
         value = {'ok': False, 'code': str(error) if str(error).startswith('CLIENT_') else 'CLIENT_FORMAT_FAILED'}
-    print(json.dumps(value, ensure_ascii=False, separators=(',', ':')))
+    line = json.dumps(value, ensure_ascii=False, separators=(',', ':')) + '\n'
+    if hasattr(sys.stdout, 'buffer'):
+        sys.stdout.buffer.write(line.encode('utf-8'))
+        sys.stdout.buffer.flush()
+    else:
+        sys.stdout.write(line)
+        sys.stdout.flush()

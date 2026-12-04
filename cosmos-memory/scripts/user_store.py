@@ -125,11 +125,13 @@ def validate_database(database):
     """
     path = safe_existing(database)
     safe_existing(path.parent, directory=True)
-    require(16 <= path.stat().st_size <= MAX_DATABASE, 'USER_STORE_DATABASE_INVALID_OR_LIMIT')
+    require(100 <= path.stat().st_size <= MAX_DATABASE, 'USER_STORE_DATABASE_INVALID_OR_LIMIT')
     require(not any(Path(str(path) + suffix).exists() or Path(str(path) + suffix).is_symlink()
                     for suffix in ('-wal', '-shm', '-journal')), 'USER_STORE_RECOVERY_REQUIRED')
     with path.open('rb') as stream:
-        require(stream.read(16) == b'SQLite format 3\x00', 'USER_STORE_DATABASE_INVALID')
+        header = stream.read(100)
+    require(len(header) == 100 and header[:16] == b'SQLite format 3\x00', 'USER_STORE_DATABASE_INVALID')
+    require(header[18:20] == b'\x01\x01', 'USER_STORE_JOURNAL_UNSUPPORTED')
     initial_identity = (path.stat().st_dev, path.stat().st_ino)
     try:
         con = sqlite3.connect(path.as_uri() + '?mode=ro', uri=True, timeout=2)
@@ -174,7 +176,7 @@ def validate_database(database):
                     logical.update(b'\n')
         finally:
             con.close()
-    except sqlite3.Error:
+    except (sqlite3.Error, TypeError):
         raise UserStoreError('USER_STORE_DATABASE_INVALID') from None
     require(initial_identity == (path.stat().st_dev, path.stat().st_ino), 'USER_STORE_IDENTITY_CHANGED')
     return {'database': str(path), 'schema_version': 1, 'core_schema_version': 0,
@@ -203,8 +205,11 @@ def inspect(database):
         require(marker.get('format') == FORMAT and marker.get('database') == path.name and
                 marker.get('schema_version') == 1 and marker.get('core_schema_version') == 0 and
                 marker.get('generation') == 1, 'USER_STORE_METADATA_INVALID')
-        require(type(marker.get('store_id')) is str and str(uuid.UUID(marker['store_id'])) == marker['store_id'],
-                'USER_STORE_METADATA_INVALID')
+        try:
+            valid_id = type(marker.get('store_id')) is str and str(uuid.UUID(marker['store_id'])) == marker['store_id']
+        except (ValueError, AttributeError):
+            valid_id = False
+        require(valid_id, 'USER_STORE_METADATA_INVALID')
         project = project_name(marker.get('first_project'))
         require(marker.get('projects') == [project], 'USER_STORE_METADATA_INVALID')
         require(receipt.get('format') == 'cosmos-user-initialization-v1' and

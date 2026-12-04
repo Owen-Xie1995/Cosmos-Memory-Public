@@ -25,7 +25,8 @@ def _base(database, request):
     recovery._ready(database, state)
     require(probe_user_lease(database) == 'absent', 'USER_STORE_BUSY_OR_RECOVERY_REQUIRED')
     records = state.get('backups', [])
-    require(type(records) is list and len(records) <= recovery.MAX_BACKUPS,
+    require(type(records) is list and len(records) <= recovery.MAX_BACKUPS and
+            all(type(b) is dict and type(b.get('id')) is str for b in records),
             'USER_STORE_BACKUP_INVENTORY_INVALID')
     require(len({b['id'] for b in records}) == len(records), 'USER_STORE_BACKUP_INVENTORY_INVALID')
     labels = state.get('backup_labels', {})
@@ -49,7 +50,7 @@ def _ids(request, records, maximum):
 
 def _entry(root, record, labels):
     import user_recovery as recovery
-    require(type(record['id']) is str and str(recovery.uuid.UUID(record['id'])) == record['id'] and
+    require(recovery._valid_uuid(record.get('id')) and
             record.get('filename') == record['id'] + '.sqlite3', 'USER_STORE_BACKUP_PATH_INVALID')
     value = {key: record[key] for key in ('id', 'created_at', 'sha256',
         'source_version', 'source_generation', 'counts')}
@@ -69,8 +70,8 @@ def _verify(root, state, backup_id):
     record, path, detail = recovery._selected(root, state, backup_id)
     receipt_path = safe_path(root / 'backups' / (backup_id + '.json'))
     require(receipt_path.stat().st_size <= 65536, 'USER_STORE_BACKUP_RECEIPT_LIMIT')
-    receipt = json.loads(receipt_path.read_text(encoding='utf8'))
-    require(receipt.get('format') == 'cosmos-user-backup-v1' and
+    receipt = json.loads(receipt_path.read_text(encoding='utf-8'))
+    require(type(receipt) is dict and receipt.get('format') == 'cosmos-user-backup-v1' and
             all(receipt.get(k) == v for k, v in record.items()), 'USER_STORE_BACKUP_METADATA_MISMATCH')
     return path.stat().st_size, detail['sha256']
 
