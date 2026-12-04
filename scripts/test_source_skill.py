@@ -50,6 +50,7 @@ def verify_installation(destination, installed):
             'The installed Skill must use the official runtime format')
     require(installed['official_entry'] == manifest['official_entry'] == 'scripts/memory.py',
             'The installed Skill must have the supported daily entry point')
+    require(manifest['frozen_research_entries'] == [], 'A product install must not claim historical research provenance')
     require(not any(manifest[key] for key in ('database_included', 'binding_included', 'dependencies_downloaded',
                                              'existing_installation_modified')), 'Unexpected install state')
     files = inventory(destination)

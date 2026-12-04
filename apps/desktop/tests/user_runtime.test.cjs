@@ -4,6 +4,52 @@ const runtime=require('../user_runtime.cjs'),root=path.resolve(__dirname,'../../
 const pythonExecutable=process.env.COSMOS_TEST_PYTHON||'python3';
 function fixture(t){const dir=fs.mkdtempSync(path.join(fs.realpathSync(os.tmpdir()),'cosmos-user-runtime-'));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));const control=runtime.openControl(path.join(dir,'profile'));return{dir,control};}
 function initialized(dir){const target=path.join(dir,'store');return JSON.parse(execFileSync(pythonExecutable,['-I','-S','-B',path.join(root,'cosmos-memory/adapters/user_store_adapter.py')],{input:JSON.stringify({action:'initialize',directory:target,project:'Synthetic user project',approved:true}),encoding:'utf8'}));}
+test('First use waits for the active directory picker before accepting a create request',async t=>{
+ const {dir}=fixture(t),{runInNewContext}=require('node:vm'),{pathToFileURL}=require('node:url');
+ const entry=require.resolve('../user_main.cjs'),desktop=path.dirname(entry);
+ let register,finishPicker,browser,pickCount=0;
+ const registered=new Promise(resolve=>{register=resolve;});
+ const pendingPicker=new Promise(resolve=>{finishPicker=resolve;});
+ class BrowserWindow{
+  constructor(){
+   browser=this;
+   this.webContents={
+    mainFrame:{url:pathToFileURL(path.join(desktop,'renderer/onboarding.html')).href},
+    setWindowOpenHandler(){},on(){},
+   };
+  }
+  isDestroyed(){return false;}
+  async loadFile(){}
+ }
+ const electronic={
+  app:{
+   enableSandbox(){},setName(){},setPath(){},on(){},whenReady:async()=>{},getPath:()=>dir,
+   requestSingleInstanceLock:()=>true,exit(code){assert.fail('First-use entry exited '+code);},
+  },
+  BrowserWindow,ipcMain:{handle(_name,handler){register(handler);}},
+  session:{defaultSession:{setPermissionRequestHandler(){},setPermissionCheckHandler(){},webRequest:{onBeforeRequest(){}}}},
+  dialog:{
+   async showOpenDialog(){
+    if(++pickCount===1)return {canceled:false,filePaths:[dir]};
+    return pendingPicker;
+   },
+   showErrorBox(_title,message){assert.fail(message);},
+  },
+ };
+ runInNewContext(fs.readFileSync(entry,'utf8'),{
+  __dirname:desktop,process:{env:{COSMOS_MEMORY_DEV_PYTHON:process.execPath},argv:['synthetic']},
+  require:id=>id==='electron'?electronic:id==='./user_runtime.cjs'?runtime:require(id),
+ });
+ const invoke=await registered,event={sender:browser.webContents,senderFrame:browser.webContents.mainFrame};
+ const picked=await invoke(event,{action:'pick'});assert.equal(picked.ok,true);
+ const selecting=invoke(event,{action:'pick'});
+ try{
+  assert.equal((await invoke(event,{action:'create',project:'Synthetic',approved:true})).code,'BUSY');
+  assert.equal((await invoke(event,{action:'pick'})).code,'BUSY');
+ }finally{finishPicker({canceled:true,filePaths:[]});await selecting;}
+ assert.equal(fs.existsSync(path.join(dir,'Cosmos Memory')),false);
+});
+
 test('independent R1 default never auto-adopts or rewrites the retained local13 profile',t=>{
  const {dir}=fixture(t),legacy=runtime.openControl(path.join(dir,'org.cosmos-memory.local13-private'));
  runtime.bind(legacy,initialized(dir),pythonExecutable);

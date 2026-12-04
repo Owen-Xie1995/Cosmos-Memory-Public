@@ -8,6 +8,7 @@ from contextlib import contextmanager
 import json
 import os
 from pathlib import Path
+from stat import S_ISREG
 import time
 import uuid
 
@@ -119,43 +120,99 @@ def _unlock(stream):
         fcntl.flock(stream.fileno(), fcntl.LOCK_UN)
 
 
+def _private_lock_opener(path, flags):
+    return os.open(path, flags | getattr(os, 'O_NOFOLLOW', 0), 0o600)
+
+
 def _open_lock_stream(lock_path, created, busy_code):
-    flags = os.O_CREAT | os.O_EXCL | os.O_RDWR | getattr(os, 'O_NOFOLLOW', 0)
-    if created:
-        descriptor = os.open(lock_path, flags, 0o600)
-        stream = os.fdopen(descriptor, 'r+b')
-        try:
-            stream.write(b'1')
-            stream.flush()
-            os.fsync(stream.fileno())
-        except BaseException:
-            stream.close()
-            raise
-        return stream, True
-    if not lock_path.exists() and not lock_path.is_symlink():
-        try:
-            descriptor = os.open(lock_path, flags, 0o600)
-        except FileExistsError:
-            raise StoreError(busy_code) from None
-        stream = os.fdopen(descriptor, 'r+b')
-        try:
-            stream.write(b'1')
-            stream.flush()
-            os.fsync(stream.fileno())
-        except BaseException:
-            stream.close()
-            raise
-        return stream, True
-    safe_path(lock_path)
-    return lock_path.open('r+b'), False
+    if not created:
+        # A missing inode can also mean acquisition or release is in progress.
+        # Recovery must lock the existing file before changing lease metadata.
+        safe_path(lock_path)
+    try:
+        return open(lock_path, 'x+b' if created else 'r+b', opener=_private_lock_opener)
+    except (FileExistsError, FileNotFoundError, NotADirectoryError):
+        raise StoreError(busy_code) from None
 
 
-def _verify_locked_inode(stream, lock_path, busy_code):
-    if not lock_path.exists() or lock_path.is_symlink():
-        raise StoreError(busy_code)
+def _verify_locked_inode(stream, lock_path, code):
+    try:
+        current = lock_path.lstat()
+    except (FileNotFoundError, NotADirectoryError):
+        raise StoreError(code) from None
     opened = os.fstat(stream.fileno())
-    current = lock_path.lstat()
-    require((opened.st_dev, opened.st_ino) == (current.st_dev, current.st_ino), busy_code)
+    require(S_ISREG(current.st_mode) and os.path.samestat(opened, current) and
+            current.st_uid == os.getuid() and current.st_nlink == 1 and
+            not current.st_mode & 0o077, code)
+
+
+def _remove_owned_metadata(stream, lock_path, lease_id, changed_code):
+    _verify_locked_inode(stream, lock_path, changed_code)
+    record = lock_path.parent / 'owner.json'
+    require(record.exists() or record.is_symlink(), changed_code)
+    safe_path(record)
+    require(record.stat().st_size <= 65536, 'STORE_STATE_LIMIT')
+    saved = json.loads(record.read_text(encoding='utf-8'))
+    require(type(saved) is dict and saved.get('lease_id') == lease_id, changed_code)
+    record.unlink()
+    lock_path.unlink()
+    lock_path.parent.rmdir()
+
+
+def _release_lock(stream, *, held, cleanup, original_error):
+    steps = []
+    if cleanup is not None:
+        steps.append(('metadata', cleanup))
+    if held:
+        steps.append(('unlock', lambda: _unlock(stream)))
+    steps.append(('close', stream.close))
+    failures = []
+    first_error = None
+    for phase, step in steps:
+        try:
+            step()
+        except BaseException as error:
+            failures.append((phase, type(error).__name__))
+            if first_error is None:
+                first_error = error
+    if first_error is not None:
+        # Failure to release one resource does not skip other releases or
+        # replace an exception the operation already raised.
+        error = original_error if original_error is not None else first_error
+        attributes = BaseException.__dict__['__dict__'].__get__(error)
+        attributes['lease_cleanup_failures'] = tuple(failures)
+        if original_error is None:
+            attributes['lease_operation_completed'] = True
+            raise first_error
+
+
+def _probe_operation_lease(lease):
+    if not lease.exists() and not lease.is_symlink():
+        return 'absent'
+    path = lease / 'owner.lock'
+    try:
+        safe_path(lease, directory=True)
+        if not path.exists() and not path.is_symlink():
+            return 'incomplete'
+        safe_path(path)
+        before = path.lstat()
+        mode = 'r+b' if os.name == 'nt' else 'rb'
+        with open(path, mode, opener=_private_lock_opener) as stream:
+            if not _try_lock(stream):
+                return 'active'
+            try:
+                after = path.lstat()
+                opened = os.fstat(stream.fileno())
+                same = os.path.samestat(before, after) and os.path.samestat(after, opened)
+                return 'stale' if same and S_ISREG(after.st_mode) else 'active'
+            finally:
+                _unlock(stream)
+    except (FileNotFoundError, NotADirectoryError):
+        return 'active'
+    except StoreError as error:
+        if error.code == 'STORE_PATH_MISSING':
+            return 'active'
+        raise
 
 
 def _archive_stale_owner(root, lease, lease_id):
@@ -176,29 +233,7 @@ def _archive_stale_owner(root, lease, lease_id):
 def probe_lease(database):
     """Read-only status probe; never removes, repairs, or claims a lease."""
     _, root = paths_for(database)
-    lease = root / 'operation.lock'
-    if not lease.exists() and not lease.is_symlink():
-        return 'absent'
-    safe_path(lease, directory=True)
-    path = lease / 'owner.lock'
-    if not path.exists() and not path.is_symlink():
-        return 'incomplete'
-    safe_path(path)
-    before = path.lstat()
-    with path.open('r+b' if os.name == 'nt' else 'rb') as stream:
-        held = _try_lock(stream)
-        if not held:
-            return 'active'
-        try:
-            # A concurrent release/new lease is busy, never crash evidence.
-            if not path.exists() or path.is_symlink():
-                return 'active'
-            after = path.lstat()
-            opened = os.fstat(stream.fileno())
-            same = (before.st_dev, before.st_ino) == (after.st_dev, after.st_ino) == (opened.st_dev, opened.st_ino)
-            return 'stale' if same else 'active'
-        finally:
-            _unlock(stream)
+    return _probe_operation_lease(root / 'operation.lock')
 
 
 @contextmanager
@@ -220,47 +255,36 @@ def exclusive_lease(database, *, maintenance=False, recovery=False):
         require(recovery, 'STORE_BUSY_OR_RECOVERY_REQUIRED')
         safe_path(lease, directory=True)
     lock_path = lease / 'owner.lock'
-    stream, created_lock = _open_lock_stream(lock_path, created, 'STORE_BUSY')
+    stream = _open_lock_stream(lock_path, created, 'STORE_BUSY')
     held = False
-    owns_record = False
+    cleanup = None
+    original_error = None
     owner = {'lease_id': str(uuid.uuid4()), 'pid': os.getpid(), 'started_at': time.time(),
              'database': str(database), 'recovery': recovery}
     try:
+        if created:
+            stream.write(b'1')
+            stream.flush()
+            os.fsync(stream.fileno())
         require(_try_lock(stream), 'STORE_BUSY')
         held = True
         _verify_locked_inode(stream, lock_path, 'STORE_BUSY')
         state = read_state(database)
+        require(state is not None, 'STORE_MANAGEMENT_NOT_ENABLED')
+        if not created:
+            _archive_stale_owner(root, lease, owner['lease_id'])
+        durable_json(lease / 'owner.json', owner, exclusive=True)
+        cleanup = lambda: _remove_owned_metadata(stream, lock_path, owner['lease_id'], 'STORE_LEASE_CHANGED')
         if not maintenance and not recovery:
             require(state['phase'] == 'READY' and state.get('pending') is None, 'STORE_MAINTENANCE_REQUIRED')
             stat = safe_path(database).stat()
             require(state['identity'] == {'device': stat.st_dev, 'inode': stat.st_ino}, 'STORE_IDENTITY_CHANGED')
-        if not created:
-            _archive_stale_owner(root, lease, owner['lease_id'])
-        durable_json(lease / 'owner.json', owner, exclusive=True)
-        owns_record = True
         yield state
+    except BaseException as error:
+        original_error = error
+        raise
     finally:
-        try:
-            if held:
-                try:
-                    record = lease / 'owner.json'
-                    if owns_record and record.exists():
-                        saved = json.loads(record.read_text(encoding='utf-8'))
-                        require(saved.get('lease_id') == owner['lease_id'], 'STORE_LEASE_CHANGED')
-                        record.unlink()
-                    # Release only our own directory. A live owner can never be replaced.
-                    if owns_record or created:
-                        if lock_path.exists():
-                            lock_path.unlink()
-                        lease.rmdir()
-                finally:
-                    _unlock(stream)
-            elif created:
-                if created_lock and lock_path.exists():
-                    lock_path.unlink()
-                lease.rmdir()
-        finally:
-            stream.close()
+        _release_lock(stream, held=held, cleanup=cleanup, original_error=original_error)
 
 
 @contextmanager
@@ -321,28 +345,7 @@ def read_user_state(database):
 
 def probe_user_lease(database):
     _, root = user_paths_for(database)
-    lease = root / 'operation.lock'
-    if not lease.exists() and not lease.is_symlink():
-        return 'absent'
-    safe_path(lease, directory=True)
-    p = lease / 'owner.lock'
-    if not p.exists() and not p.is_symlink():
-        return 'incomplete'
-    safe_path(p)
-    before = p.lstat()
-    with p.open('r+b' if os.name == 'nt' else 'rb') as stream:
-        held = _try_lock(stream)
-        if not held:
-            return 'active'
-        try:
-            if not p.exists() or p.is_symlink():
-                return 'active'
-            after = p.lstat()
-            opened = os.fstat(stream.fileno())
-            same = (before.st_dev, before.st_ino) == (after.st_dev, after.st_ino) == (opened.st_dev, opened.st_ino)
-            return 'stale' if same else 'active'
-        finally:
-            _unlock(stream)
+    return _probe_operation_lease(root / 'operation.lock')
 
 
 @contextmanager
@@ -365,48 +368,39 @@ def user_exclusive_lease(database, *, maintenance=False, recovery=False, expecte
         require(recovery, 'USER_STORE_BUSY_OR_RECOVERY_REQUIRED')
         safe_path(lease, directory=True)
     lock_path = lease / 'owner.lock'
-    stream, created_lock = _open_lock_stream(lock_path, created, 'USER_STORE_BUSY')
+    stream = _open_lock_stream(lock_path, created, 'USER_STORE_BUSY')
     held = False
-    owns_record = False
+    cleanup = None
+    original_error = None
     owner = {'lease_id': str(uuid.uuid4()), 'pid': os.getpid(), 'started_at': time.time(),
              'database': str(database), 'recovery': recovery}
     try:
+        if created:
+            stream.write(b'1')
+            stream.flush()
+            os.fsync(stream.fileno())
         require(_try_lock(stream), 'USER_STORE_BUSY')
         held = True
         _verify_locked_inode(stream, lock_path, 'USER_STORE_BUSY')
         state = read_user_state(database)
-        if expected_generation is not None:
+        if not created:
+            if expected_generation is not None:
+                require(expected_generation == state['generation'], 'USER_STORE_BINDING_STALE')
+            _archive_stale_owner(root, lease, owner['lease_id'])
+        durable_json(lease / 'owner.json', owner, exclusive=True)
+        cleanup = lambda: _remove_owned_metadata(stream, lock_path, owner['lease_id'], 'USER_STORE_LEASE_CHANGED')
+        if created and expected_generation is not None:
             require(expected_generation == state['generation'], 'USER_STORE_BINDING_STALE')
         if not maintenance and not recovery:
             require(state['phase'] == 'READY' and state.get('pending') is None, 'USER_STORE_RECOVERY_REQUIRED')
             stat = safe_path(database).stat()
             require(state['identity'] == {'device': stat.st_dev, 'inode': stat.st_ino}, 'USER_STORE_IDENTITY_CHANGED')
-        if not created:
-            _archive_stale_owner(root, lease, owner['lease_id'])
-        durable_json(lease / 'owner.json', owner, exclusive=True)
-        owns_record = True
         yield state
+    except BaseException as error:
+        original_error = error
+        raise
     finally:
-        try:
-            if held:
-                try:
-                    record = lease / 'owner.json'
-                    if owns_record and record.exists():
-                        saved = json.loads(record.read_text(encoding='utf-8'))
-                        require(saved.get('lease_id') == owner['lease_id'], 'USER_STORE_LEASE_CHANGED')
-                        record.unlink()
-                    if owns_record or created:
-                        if lock_path.exists():
-                            lock_path.unlink()
-                        lease.rmdir()
-                finally:
-                    _unlock(stream)
-            elif created:
-                if created_lock and lock_path.exists():
-                    lock_path.unlink()
-                lease.rmdir()
-        finally:
-            stream.close()
+        _release_lock(stream, held=held, cleanup=cleanup, original_error=original_error)
 
 
 # Keep the old synthetic coordinator available unchanged. Only this dispatcher

@@ -21,7 +21,7 @@ MAX_LINKS = 8000
 MAX_CONTEXT = 32000
 MAX_EXCERPT = 700
 MAX_MATCHES = 200
-TERMS = json.loads(Path(__file__).with_name('recall_terms_r1.json').read_text(encoding='utf-8'))['terms']
+TERMS = json.loads(Path(__file__).with_name('recall_terms_r1.json').read_text())['terms']
 STOP_EN = frozenset('a an the and or of to in on for from at by with as is are was were be been being do does did has have had can could should would must may might will please tell me us our we you your it its this that these those what which how about latest current currently previous previously old new decision decisions decided plan policy policies information detail details details find show saved record records memory memories source sources project projects version versions explain get give using use used'.split())
 STOP_ZH = ('請問','请问','告訴我','告诉我','請','请','我們','我们','你們','你们','目前','現在','现在','當前','当前','最新','原本','以前','之前','舊版','旧版','新版','如何','怎麼','怎么','為何','为何','為什麼','为什么','是否','多少','什麼','什么','哪些','哪個','哪个','有關','有关','關於','关于','記憶','记忆','資料','数据','專案','项目','來源','来源','內容','内容','決策','决策','政策','方案','資訊','信息','已保存','保存','使用','採用','采用','版本','計畫','计划','說明','说明','找到','查找','的','了','是','嗎','吗','與','与','和','在','中','有','要','會','会','把','將','将','能','個','个','為','为','及','以','什','麼')
 STOP_EN = STOP_EN | frozenset('after before during required require requirements need needs necessary history obsolete older earlier later again now then toward counts count include includes including cross across prove proof become into allow allows allowed happen happens handle handling grant'.split())
@@ -184,8 +184,7 @@ def recall(database, project, request):
                     result['saved_relations'].append({**link,'from_row_version':store.version(a),'to_row_version':store.version(b),'link_version':relation_source_version(store.NAMESPACE,link,store.version(a),store.version(b)),'status':'saved','assessment':'Unassessed'})
             conflict=any(r['id'] in conflict_ids for r in selected)
             outdated=bool(selected) and all(r['version_state'] in ('superseded','ambiguous_cycle') for r in selected)
-            top_current=bool(selected) and selected[0]['version_state'] not in ('superseded','ambiguous_cycle')
-            supported=top_current and selected_meta[selected[0]['id']][0]
+            supported=bool(selected) and selected_meta[selected[0]['id']][0]
             status='outdated_evidence' if outdated else 'conflicting_evidence' if conflict else 'supported_evidence' if supported else 'partial_evidence' if selected else 'insufficient_evidence'
             result['evidence_status']=status;result['insufficient_evidence']=status!='supported_evidence'
             result['assessment_reasons']=[{'supported_evidence':'all informative query units matched; verify exact excerpt and Draft status before answering','partial_evidence':'missing query units or requested facet; do not assert a complete answer','insufficient_evidence':'no candidate satisfies the subject coverage rule within this page and budget','conflicting_evidence':'a selected source has an actual saved contradiction; read both endpoints before deciding','outdated_evidence':'only superseded or cyclic sources match; no current answer is established'}[status]]
@@ -195,7 +194,6 @@ def recall(database, project, request):
                 if result['characters']==size:break
                 result['characters']=size
         page=ranked[cursor:cursor+limit]
-        consumed=0
         for mid,score,supported,evidence,state in page:
             raw=store.raw_record(con,project,mid);raws[mid]=raw
             item=store.core.display(raw)
@@ -211,9 +209,8 @@ def recall(database, project, request):
                 selected_meta[mid]=(supported and excerpt_supported,evidence)
             selected.append(item);result['cost']['selected_rows_loaded']+=1;finish()
             if len(store.encoded(result))>budget-160:
-                selected.pop();result['skipped_for_budget']=len(page)-consumed;break
-            consumed+=1
-        result['next_cursor']=cursor+consumed if consumed>0 and cursor+consumed<len(ranked) else None
+                selected.pop();result['skipped_for_budget']+=1
+        result['next_cursor']=cursor+len(page) if cursor+len(page)<len(ranked) else None
         result['truncated']=bool(result['truncated'] or result['skipped_for_budget'] or result['next_cursor'] is not None)
         finish()
         # Empty low-budget responses keep the safety state and count but trim

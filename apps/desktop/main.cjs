@@ -234,7 +234,7 @@ function registerIPC() {
     if(Object.keys(request).some(k=>!['action','backup_id','backup_ids','important','preview_id','approved'].includes(k))||!['status','backup','backup_inventory','mark_backup','preview_cleanup','preview_restore','restore','recover'].includes(request.action))return {ok:false,code:'INVALID_USER_STORE_REQUEST'};
     if(userStoreBusy)return {ok:false,code:'BUSY'};
     const mutating=request.action!=='status';
-    if(mutating&&(maintenance||backupBusy||sharedStore?.isBusy?.()||organizer?.isBusy()||memoryCenter?.isBusy?.()||memoryCenter?.isPipelineBusy?.()||importer?.isBusy()||reviewed||bridge.isBusy?.()))return {ok:false,code:'BUSY'};
+    if(mutating&&(maintenance||backupBusy||sharedStore?.isBusy?.()||clientConnections?.isBusy()||organizer?.isBusy()||memoryCenter?.isBusy?.()||memoryCenter?.isPipelineBusy?.()||importer?.isBusy()||reviewed||bridge.isBusy?.()))return {ok:false,code:'BUSY'};
     if(['backup','mark_backup','preview_restore','restore'].includes(request.action))try{storage.guard(true);}catch(e){return {ok:false,code:/^[A-Z0-9_]{1,100}$/.test(e.message)?e.message:'USER_STORE_WRITE_STOPPED',write_state:storage.readWriteHold?.().write_state||'UNKNOWN',further_writes_blocked:true};}
     userStoreBusy=true;
     if(mutating)maintenance=true;
@@ -349,7 +349,7 @@ app.whenReady().then(async () => {
   memoryCenter=createMemoryCenterController({database:sharedDatabase,index:storage.binding.index,python,
     worker:userContext?path.join(fixedWorkspace,'cosmos-memory/adapters/user_management_adapter.py'):(packaged?path.join(process.resourcesPath,'core/cosmos-memory/adapters/memory_store_manager.py'):path.join(ownRoot,'cosmos-memory/adapters/memory_store_manager.py')),
     bridge,dialog,getWindow:()=>window,stateDirectory:storage.paths.diagnostics,getImporter:()=>importer,modelAdapter:providers,
-    canOperate:()=>!userStoreBusy&&!backupBusy&&!sharedStore?.isBusy?.()&&!organizer?.isBusy()&&!desktopWriteHold&&!quitting&&(!reviewed||Date.now()>reviewed.expiresAt),
+    canOperate:()=>!userStoreBusy&&!backupBusy&&!sharedStore?.isBusy?.()&&!clientConnections?.isBusy()&&!organizer?.isBusy()&&!desktopWriteHold&&!quitting&&(!reviewed||Date.now()>reviewed.expiresAt),
     setMaintenance:value=>{maintenance=value;if(value)reviewed=null;},onChange:sourceChanged,onUnknown,databaseReader,
     recordClassification:entry=>organizer?organizer.recordClassification(entry):Promise.resolve({ok:false,code:'ORGANIZER_NOT_READY'})});
   await memoryCenter.initialize();
@@ -372,7 +372,7 @@ app.whenReady().then(async () => {
   sharedStore=createSharedStoreSelection({bindingPath:BINDING_PATH,workspace:fixedWorkspace,python,dialog,getWindow:()=>window,
     ...(userContext?{userStore:true,healthWorker:path.join(fixedWorkspace,'cosmos-memory/adapters/user_store_health.py')}:{}),
     stateDirectory:storage.paths.diagnostics,
-    canOperate:()=>!maintenance&&!userStoreBusy&&!backupBusy&&!desktopWriteHold&&!quitting&&!memoryCenter.isBlocked?.()&&!memoryCenter.isBusy?.()&&!memoryCenter.isPipelineBusy?.()&&!organizer?.isBusy()&&!importer?.isBusy()&&!reviewed,
+    canOperate:()=>!maintenance&&!userStoreBusy&&!backupBusy&&!clientConnections?.isBusy()&&!desktopWriteHold&&!quitting&&!memoryCenter.isBlocked?.()&&!memoryCenter.isBusy?.()&&!memoryCenter.isPipelineBusy?.()&&!organizer?.isBusy()&&!importer?.isBusy()&&!reviewed,
     onUnknown,onApply:target=>{
       if(userContext){
         if(!target?.user_store_mode||typeof target.store_id!=='string')throw Error('USER_STORE_SELECTION_INVALID');

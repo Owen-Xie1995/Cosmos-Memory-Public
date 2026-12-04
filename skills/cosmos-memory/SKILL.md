@@ -7,11 +7,11 @@ description: Save user-approved project memories locally, recall their sources i
 
 Use `<SKILL_DIR>/scripts/memory.py` with an available Python 3.12-compatible interpreter (`python3` on macOS/Linux, `py -3` on Windows). The script uses that interpreter and the existing Cosmos Core; no SQLite server, package installation, model, or API key is needed. SQLite is included in Python. Locate the Skill from the native discovery result, not a hardcoded user path.
 
-For a new official copy, use the repository's `scripts/install_runtime_skill.py --destination <explicit new location>`. Its installed `scripts/memory.py` is the runtime gateway; in the repository use `skills/cosmos-memory/scripts/memory_runtime.py`. Existing installations are never overwritten. The original repository `memory.py` and `scripts/install_skill.py`, plus installed `frozen_memory.py`, are preserved research components and are not the official integration entry points.
+For a new official copy, use `scripts/install_runtime_skill.py --destination <explicit new location>`. Use its installed `scripts/memory.py` or the repository's `skills/cosmos-memory/scripts/memory_runtime.py` for daily work. The underlying CLI is installed as `frozen_memory.py` for v1 layout compatibility. It comes from the current product source. Existing installations stay in place.
 
-An official installed copy has `install-manifest.json` format `cosmos-skill-runtime-install-v1`. A copy with the old `cosmos-skill-install-v1` format is a frozen research layout: do not connect it as the normal runtime or infer that it has the new gateway. Create a separately approved new copy with the runtime installer instead of silently modifying that installation.
+An official installed copy has `install-manifest.json` format `cosmos-skill-runtime-install-v1`. For an installation whose main manifest uses the older `cosmos-skill-install-v1` format, use the runtime installer in a new, explicitly approved location before connecting a client.
 
-The official Skill, Agent adapter and MCP runtime do not offer `reliable_r1`, even with an explicitly named synthetic store. This candidate failed quality gates; use only the preserved, isolated synthetic benchmark instructions for historical reproduction. Default retrieval remains lexical and the pre-existing explicit `product_v1` behavior is retained. These entry-point rules are not an OS sandbox against a local user who can run or change Python files.
+The official Skill, Agent adapter and MCP runtime offer lexical retrieval by default and support explicit `product_v1` requests. They reject `reliable_r1` requests on all stores. Local execution still follows the account's operating-system permissions.
 
 ## First use
 
@@ -82,7 +82,7 @@ python3 -S -B <SKILL_DIR>/scripts/memory.py --data-dir <SAME_STORE_DIRECTORY> or
 - 使用者明確批准指定 proposal 後，才執行 `{"action":"apply","proposal_id":"實際ID","reviewer":"使用者辨識名稱"}`。一般分析請求只授權提出建議。保存後重新 show 核對實際 ID、分類、Row Version 與 saved 回執。
 - 人工修正的 `classification:manual` 受到保護。需要新的明確人工修正才以 analyzer.engine `user` 提案；Agent 不得把自己分析的結果假冒使用者修正。
 - 來源版本改變、結果未知、輸出中斷時停止寫入；以 list/show 核對，不盲目重送。讀回已保存的建議不表示內容已核實；記憶仍保持原來 Draft/Confirmed。
-- 正式本地 MCP 執行檔是 `<SKILL_DIR>/scripts/core/mcp_runtime.py --database <SAME_STORE_DIRECTORY>/memory.sqlite3 --project "指定專案"`，可由 Codex 或 Claude Desktop stdio 客戶端連接；目前 Agent 必須由客戶端啟動，Desktop 不會自行喚醒未連接的 AI。連線配置需由使用者選定客戶端及資料範圍，不改寫既有私人安裝。`mcp_server.py` 保留作凍結研究重現，不是正式接線入口；正式 runtime 不提供 `reliable_r1`，也沒有用參數或資料庫標記解鎖它的功能。
+- 正式本機 MCP 入口是 `<SKILL_DIR>/scripts/core/mcp_runtime.py --database <SAME_STORE_DIRECTORY>/memory.sqlite3 --project "指定專案"`，可由 Codex 或 Claude Desktop 的 stdio 客戶端啟動。由使用者選定客戶端與資料範圍。`mcp_server.py` 由正式入口載入，正式入口會拒絕任何 Store 的 `reliable_r1` 請求。
 - 若同一操作已有 Skill／MCP，優先用結構化入口。Computer Use 僅限使用者明示 App／小批次範圍且已有官方支援、已授權的活躍工作階段；每批重新讀回 ID／分類。無法確認時停止，保留接續狀態。
 
 ## local.13：私人記憶庫的世代核對

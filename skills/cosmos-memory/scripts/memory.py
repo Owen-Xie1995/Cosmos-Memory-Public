@@ -426,117 +426,124 @@ def main():
         if hasattr(stream, "reconfigure"):
             stream.reconfigure(encoding="utf-8")
     args = parser().parse_args()
-    leases=ExitStack()
+    mutation_dispatched = False
     try:
-        require((args.store_id is None)==(args.generation is None), "USER_STORE_BINDING_PAIR_REQUIRED")
-        expected_binding={"store_id":args.store_id,"generation":args.generation} if args.store_id is not None else None
-        bound=Path(__file__).resolve().parents[1]/'store-binding-v1.json'
-        bound_directory=None
-        if not args.data_dir and not os.environ.get('COSMOS_MEMORY_HOME') and (bound.exists() or bound.is_symlink()):
-            require(bound.is_file() and not bound.is_symlink() and bound.stat().st_size<=4096,'SKILL_BINDING_INVALID')
-            value=json.loads(bound.read_text(encoding='utf-8'))
-            require(type(value) is dict and set(value)=={'format','data_directory'}
-                    and value['format']=='cosmos-skill-store-binding-v1'
-                    and type(value['data_directory']) is str and bool(value['data_directory'].strip()),
-                    'SKILL_BINDING_INVALID')
-            bound_directory=value['data_directory']
-        raw = args.data_dir or bound_directory or default_directory()
-        require(Path(raw).expanduser().is_absolute(), "ABSOLUTE_DATA_DIRECTORY_REQUIRED")
-        directory = safe_directory(raw)
-        if args.command == "location":
-            print(json.dumps({"data_directory": str(directory), "database": str(directory / DATABASE),
-                              "initialized": (directory / MARKER).is_file(), "model_or_network_calls": False}))
-            return 0
-        if args.command == "init":
-            code, output, errors = initialize(directory)
-        else:
-            state=None
-            if args.command!="organize":
-                state=leases.enter_context(operation_lease(directory/DATABASE,expected_binding))
-                if type(state) is dict and state.get("synthetic") is False and args.command in ("remember","confirm","delete","relate"):
-                    require(expected_binding is not None or bool(os.environ.get("COSMOS_MEMORY_EXPECTED_USER_STORE")),"USER_STORE_BINDING_REQUIRED_READ_FIRST")
-            database = read_store(directory)
-            project = nonempty(args.project) if hasattr(args, "project") else None
-            if project is not None:
-                require(len(project) <= 160, "PROJECT_TOO_LONG")
-            if args.command == "organize":
-                core_directory=core_path().parent
-                adapter_directory=core_directory if (core_directory/"agent_memory.py").is_file() else core_directory.parent/"adapters"
-                require((adapter_directory/"agent_memory.py").is_file(),"SHARED_AGENT_ADAPTER_NOT_INSTALLED")
-                sys.path.insert(0,str(core_directory));sys.path.insert(0,str(adapter_directory))
-                from agent_memory import execute,strict_json
-                raw_request = sys.stdin.buffer.read(512*1024+1) if args.request_json == "-" else args.request_json.encode("utf-8")
-                require(len(raw_request) <= 512*1024, "ORGANIZER_INPUT_LIMIT")
-                value = execute(str(database), project, strict_json(raw_request),expected_store_binding=expected_binding)
-                encoded_value = (json.dumps(value, ensure_ascii=False, separators=(",", ":"))+"\n").encode("utf-8")
-                require(len(encoded_value) <= 2*1024*1024, "ORGANIZER_OUTPUT_LIMIT_NO_RETRY")
-                sys.stdout.buffer.write(encoded_value)
-                return 0 if value.get("ok") else 10
-            filters = classification_filters(args) if args.command in ("list", "context") else ()
-            if filters:
-                code, output, errors = classified_read(database, args, project, filters)
-                sys.stdout.buffer.write(output)
-                sys.stderr.buffer.write(errors)
-                return code
-            if args.command == "projects" or (args.command == "list" and args.brief):
-                with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as con:
-                    con.row_factory = sqlite3.Row
-                    con.execute("PRAGMA query_only=ON")
-                    con.execute("PRAGMA trusted_schema=OFF")
-                    if args.command == "projects":
-                        records = [dict(r) for r in con.execute("SELECT galaxy AS project,COUNT(*) AS memories FROM memory GROUP BY galaxy ORDER BY galaxy")]
-                    else:
-                        clause = " AND status=?" if args.status else ""
-                        values = (project, args.status) if args.status else (project,)
-                        records = [dict(r) for r in con.execute("SELECT id,galaxy,title,source,status,privacy,created_at,updated_at FROM memory WHERE galaxy=?" + clause + " ORDER BY updated_at DESC,id LIMIT 100", values)]
-                print(json.dumps(records, ensure_ascii=False, indent=2))
+        with ExitStack() as leases:
+            require((args.store_id is None)==(args.generation is None), "USER_STORE_BINDING_PAIR_REQUIRED")
+            expected_binding={"store_id":args.store_id,"generation":args.generation} if args.store_id is not None else None
+            bound=Path(__file__).resolve().parents[1]/'store-binding-v1.json'
+            bound_directory=None
+            if not args.data_dir and not os.environ.get('COSMOS_MEMORY_HOME') and (bound.exists() or bound.is_symlink()):
+                require(bound.is_file() and not bound.is_symlink() and bound.stat().st_size<=4096,'SKILL_BINDING_INVALID')
+                value=json.loads(bound.read_text(encoding='utf-8'))
+                require(type(value) is dict and set(value)=={'format','data_directory'}
+                        and value['format']=='cosmos-skill-store-binding-v1'
+                        and type(value['data_directory']) is str and bool(value['data_directory'].strip()),
+                        'SKILL_BINDING_INVALID')
+                bound_directory=value['data_directory']
+            raw = args.data_dir or bound_directory or default_directory()
+            require(Path(raw).expanduser().is_absolute(), "ABSOLUTE_DATA_DIRECTORY_REQUIRED")
+            directory = safe_directory(raw)
+            if args.command == "location":
+                print(json.dumps({"data_directory": str(directory), "database": str(directory / DATABASE),
+                                  "initialized": (directory / MARKER).is_file(), "model_or_network_calls": False}))
                 return 0
-            if args.command == "list":
-                arguments = ["list", f"--galaxy={project}"]
-                if args.status:
-                    arguments.append(f"--status={args.status}")
-            elif args.command == "remember":
-                if type(state) is dict and state.get('synthetic') is False:
-                    with closing(sqlite3.connect(database.as_uri()+"?mode=ro",uri=True)) as capacity:
-                        capacity.execute('PRAGMA query_only=ON')
-                        require(capacity.execute('SELECT COUNT(*) FROM memory').fetchone()[0] < 2000,"MEMORY_CAPACITY_LIMIT")
-                arguments = ["add", f"--galaxy={project}", f"--kind={args.kind}", f"--title={nonempty(args.title)}",
-                             f"--content={nonempty(args.content)}", f"--source={nonempty(args.source)}", "--privacy=private"]
-                if args.tags:
-                    tags = [tag.strip() for tag in args.tags.split(',')]
-                    require(len(tags) <= 20 and all(tag and len(tag) <= 60 and not re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\r\n]", tag) for tag in tags), "INVALID_TAGS")
-                    arguments.append(f"--tags={','.join(tags)}")
-            elif args.command == "context":
-                require(150 <= args.budget <= 64000 and 1 <= args.top_k <= 32, "CONTEXT_LIMIT")
-                arguments = ["context", "--mode=lexical", f"--index={directory / 'unbuilt-sidecar.sqlite3'}",
-                             f"--galaxy={project}", f"--query={nonempty(args.query)}", f"--budget={args.budget}",
-                             f"--top-k={args.top_k}", f"--format={args.format}", "--include-private", "--include-internal"]
-                if not args.confirmed_only:
-                    arguments.append("--include-draft")
-            elif args.command in ("show", "confirm", "delete"):
-                saved = record(database, args.id, project)
-                if args.command == "confirm":
-                    require(saved["status"] == "draft", "DRAFT_REQUIRED")
-                if args.command == "delete":
-                    require(args.yes, "EXPLICIT_DELETION_REQUIRED")
-                arguments = [{"show": "show", "confirm": "approve", "delete": "delete"}[args.command], f"--id={args.id}"]
-                if args.command == "delete":
-                    arguments.append("--yes")
+            if args.command == "init":
+                code, output, errors = initialize(directory)
             else:
-                record(database, args.from_id, project)
-                record(database, args.to_id, project)
-                require(args.from_id != args.to_id, "DISTINCT_ENDPOINTS_REQUIRED")
-                arguments = ["relate", f"--from={args.from_id}", f"--to={args.to_id}", f"--relation={args.relation}"]
-            code, output, errors = bounded_core(database, arguments)
+                state=None
+                if args.command!="organize":
+                    state=leases.enter_context(operation_lease(directory/DATABASE,expected_binding))
+                    if type(state) is dict and state.get("synthetic") is False and args.command in ("remember","confirm","delete","relate"):
+                        require(expected_binding is not None or bool(os.environ.get("COSMOS_MEMORY_EXPECTED_USER_STORE")),"USER_STORE_BINDING_REQUIRED_READ_FIRST")
+                database = read_store(directory)
+                project = nonempty(args.project) if hasattr(args, "project") else None
+                if project is not None:
+                    require(len(project) <= 160, "PROJECT_TOO_LONG")
+                if args.command == "organize":
+                    core_directory=core_path().parent
+                    adapter_directory=core_directory if (core_directory/"agent_memory.py").is_file() else core_directory.parent/"adapters"
+                    require((adapter_directory/"agent_memory.py").is_file(),"SHARED_AGENT_ADAPTER_NOT_INSTALLED")
+                    sys.path.insert(0,str(core_directory));sys.path.insert(0,str(adapter_directory))
+                    from agent_memory import execute,strict_json
+                    raw_request = sys.stdin.buffer.read(512*1024+1) if args.request_json == "-" else args.request_json.encode("utf-8")
+                    require(len(raw_request) <= 512*1024, "ORGANIZER_INPUT_LIMIT")
+                    value = execute(str(database), project, strict_json(raw_request),expected_store_binding=expected_binding)
+                    encoded_value = (json.dumps(value, ensure_ascii=False, separators=(",", ":"))+"\n").encode("utf-8")
+                    require(len(encoded_value) <= 2*1024*1024, "ORGANIZER_OUTPUT_LIMIT_NO_RETRY")
+                    sys.stdout.buffer.write(encoded_value)
+                    return 0 if value.get("ok") else 10
+                filters = classification_filters(args) if args.command in ("list", "context") else ()
+                if filters:
+                    code, output, errors = classified_read(database, args, project, filters)
+                    sys.stdout.buffer.write(output)
+                    sys.stderr.buffer.write(errors)
+                    return code
+                if args.command == "projects" or (args.command == "list" and args.brief):
+                    with closing(sqlite3.connect(database.as_uri() + "?mode=ro", uri=True)) as con:
+                        con.row_factory = sqlite3.Row
+                        con.execute("PRAGMA query_only=ON")
+                        con.execute("PRAGMA trusted_schema=OFF")
+                        if args.command == "projects":
+                            records = [dict(r) for r in con.execute("SELECT galaxy AS project,COUNT(*) AS memories FROM memory GROUP BY galaxy ORDER BY galaxy")]
+                        else:
+                            clause = " AND status=?" if args.status else ""
+                            values = (project, args.status) if args.status else (project,)
+                            records = [dict(r) for r in con.execute("SELECT id,galaxy,title,source,status,privacy,created_at,updated_at FROM memory WHERE galaxy=?" + clause + " ORDER BY updated_at DESC,id LIMIT 100", values)]
+                    print(json.dumps(records, ensure_ascii=False, indent=2))
+                    return 0
+                if args.command == "list":
+                    arguments = ["list", f"--galaxy={project}"]
+                    if args.status:
+                        arguments.append(f"--status={args.status}")
+                elif args.command == "remember":
+                    if type(state) is dict and state.get('synthetic') is False:
+                        with closing(sqlite3.connect(database.as_uri()+"?mode=ro",uri=True)) as capacity:
+                            capacity.execute('PRAGMA query_only=ON')
+                            require(capacity.execute('SELECT COUNT(*) FROM memory').fetchone()[0] < 2000,"MEMORY_CAPACITY_LIMIT")
+                    arguments = ["add", f"--galaxy={project}", f"--kind={args.kind}", f"--title={nonempty(args.title)}",
+                                 f"--content={nonempty(args.content)}", f"--source={nonempty(args.source)}", "--privacy=private"]
+                    if args.tags:
+                        tags = [tag.strip() for tag in args.tags.split(',')]
+                        require(len(tags) <= 20 and all(tag and len(tag) <= 60 and not re.search(r"[\x00-\x08\x0b\x0c\x0e-\x1f\r\n]", tag) for tag in tags), "INVALID_TAGS")
+                        arguments.append(f"--tags={','.join(tags)}")
+                elif args.command == "context":
+                    require(150 <= args.budget <= 64000 and 1 <= args.top_k <= 32, "CONTEXT_LIMIT")
+                    arguments = ["context", "--mode=lexical", f"--index={directory / 'unbuilt-sidecar.sqlite3'}",
+                                 f"--galaxy={project}", f"--query={nonempty(args.query)}", f"--budget={args.budget}",
+                                 f"--top-k={args.top_k}", f"--format={args.format}", "--include-private", "--include-internal"]
+                    if not args.confirmed_only:
+                        arguments.append("--include-draft")
+                elif args.command in ("show", "confirm", "delete"):
+                    saved = record(database, args.id, project)
+                    if args.command == "confirm":
+                        require(saved["status"] == "draft", "DRAFT_REQUIRED")
+                    if args.command == "delete":
+                        require(args.yes, "EXPLICIT_DELETION_REQUIRED")
+                    arguments = [{"show": "show", "confirm": "approve", "delete": "delete"}[args.command], f"--id={args.id}"]
+                    if args.command == "delete":
+                        arguments.append("--yes")
+                else:
+                    record(database, args.from_id, project)
+                    record(database, args.to_id, project)
+                    require(args.from_id != args.to_id, "DISTINCT_ENDPOINTS_REQUIRED")
+                    arguments = ["relate", f"--from={args.from_id}", f"--to={args.to_id}", f"--relation={args.relation}"]
+                mutation_dispatched = args.command in ("remember", "confirm", "delete", "relate")
+                code, output, errors = bounded_core(database, arguments)
+                if mutation_dispatched and code < 0:
+                    raise Blocked("CORE_PROCESS_INTERRUPTED")
         sys.stdout.buffer.write(output)
         sys.stderr.buffer.write(errors)
         return code
     except (Blocked, OSError, ValueError, sqlite3.Error, subprocess.SubprocessError) as error:
-        message = str(error) if isinstance(error, Blocked) or type(error).__name__ == "ClassificationError" else getattr(error,'code',"LOCAL_OPERATION_FAILED_NO_RETRY")
+        if mutation_dispatched:
+            message = "LOCAL_WRITE_OUTCOME_UNKNOWN_NO_RETRY"
+        elif isinstance(error, Blocked) or type(error).__name__ == "ClassificationError":
+            message = str(error)
+        else:
+            message = getattr(error, "code", "LOCAL_OPERATION_FAILED_NO_RETRY")
         sys.stderr.write("Cosmos Memory: " + message + "\n")
         return 10
-    finally:
-        leases.close()
 
 
 if __name__ == "__main__":

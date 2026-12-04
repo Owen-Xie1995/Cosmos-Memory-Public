@@ -111,15 +111,19 @@ function createMemoryCenterController({database,index,python,worker,bridge,dialo
   }
  }
  async function commit(request){
-  let selected,result;
+  let selected,result,ownsMaintenance=false;
+  function releaseMaintenance(){
+   if(!ownsMaintenance)return;
+   ownsMaintenance=false;busy=false;setMaintenance(false);
+  }
   try{
    if(!exact(request,['previewId','confirmation'],['previewId','confirmation']))fail('INVALID_MANAGEMENT_CONFIRMATION');
    selected=approvals.get(request.previewId);approvals.delete(request.previewId);
    if(!selected||Date.now()>selected.expires)fail('MANAGEMENT_PREVIEW_EXPIRED');
    if(request.confirmation!==(selected.action==='restore'?'RESTORE':selected.action==='recover'?'RECOVER':'RESET'))fail('MANAGEMENT_CONFIRMATION_REQUIRED');
    if(busy||closed||!canOperate())fail('BUSY_OR_WRITES_BLOCKED');
-   if(selected.action==='rebuild'){const v=await pipeline.validatePreview(selected.sourceToken);if(!v.ok)throw Error(v.code);}
-   busy=true;setMaintenance(true);
+   if(selected.action==='rebuild'){const v=pipeline.validatePreview(selected.sourceToken);if(!v.ok)throw Error(v.code);}
+   busy=true;ownsMaintenance=true;setMaintenance(true);
    const q=await pipeline.quiesce();if(!q.ok)throw Error(q.code);
    const importer=getImporter();if(importer?.quiesce){const r=await importer.quiesce();if(!r.ok)throw Error(r.code);}
    const deadline=Date.now()+30000;while(bridge.isBusy?.()&&Date.now()<deadline)await new Promise(r=>setTimeout(r,25));
@@ -146,7 +150,7 @@ function createMemoryCenterController({database,index,python,worker,bridge,dialo
     if(importer?.clearForReset){const r=await importer.clearForReset(generation);if(!r.ok)throw Error(r.code);}
    }
    finishTransition();
-   busy=false;setMaintenance(false);
+   releaseMaintenance();
    if(selected.action==='rebuild'){
     const started=await pipeline.start(selected.sourceToken,{automatic:selected.automatic,engine:selected.engine,modelApproved:selected.modelApproved,continuousModelApproved:selected.continuousModelApproved});
     if(!started.ok)return {...started,code:'STORE_RESET_REBUILD_NOT_STARTED',store_result:result,backup_preserved:true};
@@ -156,7 +160,7 @@ function createMemoryCenterController({database,index,python,worker,bridge,dialo
    if(!readback.ok)return {...error(Error('STORE_TRANSITION_READBACK_BLOCKED')),store_result:result,store_transition_completed:true,backup_preserved:true,readback:{ok:false,code:readback.code},state:null};
    return {...result,state:readback.state,readback:{ok:true}};
   }catch(e){if(result?.ok)transitionError=e.message;return {...error(e),...(result?.ok?{store_transition_completed:true,backup_preserved:true,requires_manual_review:true}:{})};}
-  finally{busy=false;setMaintenance(false);if(result?.ok)onChange();}
+  finally{releaseMaintenance();if(result?.ok)onChange();}
  }
  async function pick(request={}){
   try{

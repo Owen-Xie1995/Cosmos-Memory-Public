@@ -12,6 +12,32 @@ function fixture(t,{codex,claude,healthy=true}={}){
  const options={python:PYTHON,server:path.join(ROOT,'cosmos-memory/adapters/mcp_server.py'),database:path.join(base,'synthetic.sqlite3'),workspace:ROOT,stateDirectory:state,home,platform:'darwin',installedClients:{codex:true,claude:true},processProbe:async()=>false,checkStore:async()=>healthy?{ok:true,synthetic:true}:{ok:false,code:'SYNTHETIC_STORE_UNAVAILABLE'}};
  return {base,home,state,paths,options,service:createClientConnections(options)};
 }
+test('A client request that did not acquire the operation guard leaves the owner active',async t=>{
+ const f=fixture(t);
+ let resolveStore;
+ const pendingStore=new Promise(resolve=>{resolveStore=resolve;});
+ let deferred=false;
+ const healthy={ok:true,synthetic:true};
+ const service=createClientConnections({...f.options,checkStore:async()=>deferred?pendingStore:healthy});
+ const preview=await service.preview({client:'codex',project:'Synthetic'});
+ assert.equal(preview.ok,true,preview.code);
+ deferred=true;
+ const approval={preview_id:preview.preview.preview_id,approved:true};
+ const applying=service.apply(approval);
+ try{
+  assert.equal(service.isBusy(),true);
+  assert.equal((await service.restore(approval)).code,'CLIENT_CONNECTION_BUSY');
+  assert.equal(service.isBusy(),true);
+  assert.equal((await service.apply(approval)).code,'CLIENT_CONNECTION_BUSY');
+  assert.equal(service.isBusy(),true);
+ }finally{
+  resolveStore(healthy);
+  await applying;
+ }
+ assert.equal((await applying).ok,true);
+ assert.equal(service.isBusy(),false);
+});
+
 test('read-only inventory and exact namespace preview preserve existing Codex settings and hide unrelated secrets',async t=>{
  const original='# comment retained\nmodel = "example"\nsecret = "DO_NOT_EXPOSE_TEST_SECRET"\n\n[mcp_servers.node_repl]\ncommand = "/synthetic/node"\n';
  const f=fixture(t,{codex:original});const status=await f.service.status({project:'Synthetic'});

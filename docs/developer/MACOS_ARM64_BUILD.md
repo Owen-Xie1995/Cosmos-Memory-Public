@@ -6,11 +6,15 @@
 
 建置使用此來源快照、官方 Electron 45.0.0 darwin-arm64 ZIP 與官方 CPython 3.12.9 macOS 安裝套件。[依賴鎖定清單](../../release/dependencies.macos-arm64.json)列出官方來源與固定 SHA-256。將兩個下載檔放在原始碼或建置輸出以外的目錄。建置器會先核對輸入及來源完整性，再在暫存工作目錄封裝。建置入口直接讀取來源樹內檔案。
 
+`core_revision` 的 `local.13-r1` 表示產品沿用的 Core 系列。請以 Git 提交與來源鎖 SHA-256 識別實際建置來源。Skill manifest 中沿用 v1 命名的 `frozen_*_sha256` 欄位記錄當次封裝的產品檔案。歷史研究驗收各自保留在原提交。
+
 使用原生 arm64 的 Apple Silicon Mac 與 macOS 命令列工具。下方指令使用命令列工具的 `/usr/bin/python3` 從官方套件解出可搬移的 CPython 3.12.9 作為建置工具，保留既有的系統安裝。產品來源測試另需 Node 24。編譯、封裝與驗收請使用獨立的來源副本與合成 Store。同一台 Mac 的乾淨目錄驗收與另一台乾淨 Mac 的安裝驗收分開記錄。
 
 ## English
 
 The inputs are this source snapshot, the official Electron 45.0.0 darwin-arm64 ZIP, and the official CPython 3.12.9 macOS installer package. The [dependency lock](../../release/dependencies.macos-arm64.json) records the official sources and pinned SHA-256 digests. Save the two downloads outside the source and output directories. The builder checks input and source integrity before packaging in a temporary directory. The builder reads source files directly from this tree.
+
+The `core_revision` value `local.13-r1` identifies the Core lineage. Use the Git commit and source lock SHA-256 to identify the exact build inputs. The Skill manifest keeps the v1 `frozen_*_sha256` field names and hashes the product files packaged by that install. Historical research evidence stays with its original commits.
 
 Use a native arm64 shell and the macOS command-line tools on Apple Silicon. The commands use the command-line tools’ `/usr/bin/python3` to prepare a relocatable CPython 3.12.9 from the official installer in a temporary directory. Source tests also use Node 24. Run from a separate source copy with a disposable synthetic store for acceptance. Track isolated-directory acceptance on one Mac separately from installation on a second clean Mac.
 

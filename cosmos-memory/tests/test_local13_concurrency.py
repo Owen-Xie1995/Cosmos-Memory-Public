@@ -5,6 +5,7 @@ all sources are authorized synthetic fixtures. Processes never use a real
 client profile, global Skill, user database, model service or network endpoint.
 """
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import ExitStack
 import json
 import os
 from pathlib import Path
@@ -13,12 +14,16 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
+from unittest.mock import patch
 
 ROOT=Path(__file__).resolve().parents[2]
 SCRIPTS=ROOT/'cosmos-memory/scripts';ADAPTERS=ROOT/'cosmos-memory/adapters'
 SKILL=ROOT/'skills/cosmos-memory/scripts/memory.py';MCP=ADAPTERS/'mcp_server.py'
 sys.path.insert(0,str(SCRIPTS));sys.path.insert(0,str(ADAPTERS))
 import user_store,user_recovery
+import memory_store_lock as store_lock
+import memory_store_manager as store_manager
 
 PROJECT='local13 concurrency synthetic project'
 
@@ -236,23 +241,43 @@ class Local13ConcurrencyTests(unittest.TestCase):
         records=self.skill({'action':'list'})['records'];self.assertEqual(len(records),1)
         self.assertEqual(records[0]['id'],self.row['id']);self.assertEqual(records[0]['row_version'],self.row['row_version'])
 
-    def test_mcp_rejects_idless_mutations_unhashable_tool_and_empty_query(self):
+    def test_mcp_ignores_notifications_and_rejects_invalid_requests(self):
         for entry in (MCP, ADAPTERS / 'mcp_runtime.py'):
             messages=[
                 {'jsonrpc':'2.0','id':1,'method':'initialize','params':{'protocolVersion':'2025-11-25'}},
+                {'jsonrpc':'2.0','method':'notifications/initialized'},
                 {'jsonrpc':'2.0','method':'tools/call','params':{'name':'cosmos_save_draft','arguments':{'request_id':'idless-save','memory':{'title':'Should not write','content':'ID-less call must never mutate.','source':'synthetic:local13/idless'}}}},
                 {'jsonrpc':'2.0','id':2,'method':'tools/call','params':{'name':['not-a-string'],'arguments':{}}},
                 {'jsonrpc':'2.0','id':3,'method':'tools/call','params':{'name':'cosmos_search','arguments':{'query':'   '}}},
+                {'jsonrpc':'2.0','id':None,'method':'ping'},
+                {'jsonrpc':'2.0','id':4,'method':'notifications/initialized'},
             ]
             result=subprocess.run([sys.executable,'-I','-S','-B',str(entry),'--database',str(self.db),'--project',PROJECT],
                 input=''.join(json.dumps(m)+'\n' for m in messages),text=True,encoding='utf-8',capture_output=True,timeout=15,env=self.environment)
             self.assertEqual(result.returncode,0,result.stderr)
             responses=[json.loads(line) for line in result.stdout.splitlines()]
-            self.assertEqual(len(responses),4,responses)
-            self.assertEqual(responses[1]['error']['code'],-32600)
-            self.assertEqual(responses[2]['id'],2);self.assertEqual(responses[2]['error']['code'],-32602)
-            self.assertEqual(responses[3]['id'],3);self.assertEqual(responses[3]['error']['code'],-32602)
+            self.assertEqual([r['id'] for r in responses],[1,2,3,None,4],responses)
+            self.assertEqual([r['error']['code'] for r in responses[1:]],[-32602,-32602,-32600,-32600])
         self.assertEqual(len(self.skill({'action':'list'})['records']),1)
+
+    def test_mcp_unexpected_mutation_failure_reports_unknown_without_retry(self):
+        import mcp_runtime
+        import mcp_server
+
+        message={'jsonrpc':'2.0','id':1,'method':'tools/call','params':{'name':'cosmos_save_draft',
+            'arguments':{'request_id':'synthetic-boundary-failure','memory':{
+                'title':'Synthetic failure','content':'The adapter fault is injected.',
+                'source':'synthetic:local13/mcp-boundary'}}}}
+        for entry in (mcp_server,mcp_runtime):
+            with mock.patch.object(entry,'execute',side_effect=RuntimeError('synthetic transport failure')) as execute:
+                response=entry.handle(self.db,PROJECT,message,expected_store_binding=self.binding)
+            execute.assert_called_once()
+            self.assertEqual(response['id'],1)
+            self.assertTrue(response['result']['isError'])
+            value=json.loads(response['result']['content'][0]['text'])
+            self.assertEqual(value['write_outcome'],'UNKNOWN')
+            self.assertTrue(value['may_have_committed'])
+            self.assertFalse(value['retry_automatically'])
 
     def test_dash_prefixed_text_and_two_char_cjk_product_recall(self):
         saved=subprocess.run([sys.executable,'-I','-S','-B',str(SKILL),'--data-dir',str(self.store),
@@ -269,22 +294,110 @@ class Local13ConcurrencyTests(unittest.TestCase):
         target=self.base/'not-a-db.sqlite3';target.write_bytes(b'plain text');target.chmod(0o600)
         alias=self.base/'alias.sqlite3';alias.symlink_to(self.db)
         reader=ADAPTERS/'local_import_reader.py'
+        before=self.db.read_bytes()
+        accepted=subprocess.run([sys.executable,'-O','-I','-S','-B',str(reader)],
+            input=json.dumps({'source_database':str(self.db)}),text=True,encoding='utf-8',
+            capture_output=True,timeout=15,env=self.environment)
+        self.assertEqual(accepted.returncode,0,accepted.stdout+accepted.stderr)
+        imported=json.loads(accepted.stdout)
+        self.assertTrue(imported['ok'],imported)
+        self.assertEqual([row['id'] for row in imported['rows']],[self.row['id']])
+        self.assertEqual(self.db.read_bytes(),before)
         for bad in (target, alias):
             res=subprocess.run([sys.executable,'-O','-I','-S','-B',str(reader)],
                 input=json.dumps({'source_database':str(bad)}),text=True,encoding='utf-8',capture_output=True,timeout=15,env=self.environment)
             self.assertEqual(res.returncode,10,res.stdout+res.stderr)
             self.assertEqual(json.loads(res.stdout)['code'],'IMPORT_DATABASE_REJECTED')
 
-    def test_incomplete_lease_and_corrupt_owner_record_are_recoverable(self):
+    def test_incomplete_lease_is_preserved_without_an_existing_lock_to_verify(self):
         lease=self.store/'.cosmos-user-management'/'operation.lock'
         lease.mkdir(mode=0o700)
+        before = self.db.read_bytes()
         self.assertTrue(user_recovery.dispatch(str(self.db),{'action':'status'})['recovery_required'])
         recovered=user_recovery.dispatch(str(self.db),{'action':'recover','approved':True})
-        self.assertTrue(recovered['ok'],recovered)
+        self.assertFalse(recovered['ok'],recovered)
+        self.assertFalse(recovered['retry_automatically'],recovered)
+        self.assertEqual(list(lease.iterdir()), [])
+        self.assertEqual(self.db.read_bytes(), before)
+
+    def test_recovery_with_a_verified_stale_lock_archives_a_corrupt_owner_record(self):
+        lease=self.store/'.cosmos-user-management'/'operation.lock'
         lease.mkdir(mode=0o700)
         lock=lease/'owner.lock';lock.write_bytes(b'1');lock.chmod(0o600)
         corrupt=lease/'owner.json';corrupt.write_text('{truncated-json',encoding='utf-8');corrupt.chmod(0o600)
-        recovered2=user_recovery.dispatch(str(self.db),{'action':'recover','approved':True})
-        self.assertTrue(recovered2['ok'],recovered2)
+        recovered=user_recovery.dispatch(str(self.db),{'action':'recover','approved':True})
+        self.assertTrue(recovered['ok'],recovered)
+        self.assertFalse(lease.exists())
+        archive, = lease.parent.glob('recovered-lease-*.json')
+        self.assertTrue(json.loads(archive.read_text(encoding='utf-8'))['corrupt_owner_record'])
+
+    def test_busy_recovery_preserves_current_owner_and_leaves_the_lease_reusable(self):
+        lease = self.store / '.cosmos-user-management' / 'operation.lock'
+        owner = lease / 'owner.json'
+        with store_lock.user_exclusive_lease(self.db):
+            owner_record = owner.read_bytes()
+            owner_inode = (lease / 'owner.lock').stat().st_ino
+            with self.assertRaisesRegex(store_lock.StoreError, '^USER_STORE_BUSY$'):
+                with store_lock.user_exclusive_lease(self.db, recovery=True):
+                    self.fail('A busy contender entered the lease')
+            self.assertEqual(owner.read_bytes(), owner_record)
+            self.assertEqual((lease / 'owner.lock').stat().st_ino, owner_inode)
+        self.assertFalse(lease.exists())
+        with store_lock.user_exclusive_lease(self.db):
+            self.assertTrue(owner.is_file())
+        self.assertFalse(lease.exists())
+
+    def test_detached_descriptor_cannot_remove_named_lease_resources(self):
+        synthetic = self.base / 'synthetic-managed-store'
+        initialized = subprocess.run([sys.executable, '-I', '-S', '-B', str(SKILL),
+            '--data-dir', str(synthetic), 'init'], text=True, capture_output=True,
+            timeout=15, env=self.environment)
+        self.assertEqual(initialized.returncode, 0, initialized.stderr)
+        synthetic_db = synthetic / 'memory.sqlite3'
+        self.assertTrue(store_manager.enable({'database': str(synthetic_db), 'synthetic': True})['ok'])
+
+        detached = self.base / 'descriptor-fixture'
+        detached.touch(mode=0o600)
+        detached_info = detached.lstat()
+
+        def identity_and_content(path):
+            info = path.lstat()
+            return info.st_dev, info.st_ino, path.read_bytes()
+
+        cases = (
+            (synthetic_db, store_lock.paths_for, store_lock.exclusive_lease,
+             store_lock.probe_lease, 'STORE_LEASE_CHANGED'),
+            (self.db, store_lock.user_paths_for, store_lock.user_exclusive_lease,
+             store_lock.probe_user_lease, 'USER_STORE_LEASE_CHANGED'),
+        )
+        for database, paths, acquire, probe, error_code in cases:
+            with self.subTest(store=error_code):
+                directory = paths(database)[1] / 'operation.lock'
+                lock, owner = directory / 'owner.lock', directory / 'owner.json'
+                database_before = database.read_bytes()
+                with self.assertRaisesRegex(store_lock.StoreError, f'^{error_code}$') as caught:
+                    with ExitStack() as simulated:
+                        with acquire(database):
+                            self.assertFalse(os.path.samestat(detached_info, lock.lstat()))
+                            named_resources = [identity_and_content(path) for path in (lock, owner)]
+                            # Simulate only the old descriptor's identity at cleanup.
+                            # The named resources keep their original inode and data.
+                            simulated.enter_context(patch.object(store_lock.os, 'fstat',
+                                return_value=detached_info))
+                self.assertTrue(caught.exception.lease_operation_completed)
+                self.assertEqual([identity_and_content(path) for path in (lock, owner)], named_resources)
+                self.assertEqual(probe(database), 'stale')
+                self.assertEqual(database.read_bytes(), database_before)
+
+    def test_cleanup_error_preserves_the_primary_exception_and_releases_the_os_lock(self):
+        primary = store_lock.StoreError('SYNTHETIC_OPERATION_STOPPED')
+        with patch.object(store_lock, '_remove_owned_metadata', side_effect=OSError('cleanup interrupted')):
+            with self.assertRaises(store_lock.StoreError) as caught:
+                with store_lock.user_exclusive_lease(self.db):
+                    raise primary
+        self.assertIs(caught.exception, primary)
+        self.assertEqual(primary.lease_cleanup_failures, (('metadata', 'OSError'),))
+        self.assertFalse(getattr(primary, 'lease_operation_completed', False))
+        self.assertEqual(store_lock.probe_user_lease(self.db), 'stale')
 
 if __name__=='__main__':unittest.main()

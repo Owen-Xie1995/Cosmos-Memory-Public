@@ -1,6 +1,7 @@
 'use strict';
 const {test}=require('node:test'),assert=require('node:assert/strict'),path=require('node:path');
 const {pathToFileURL}=require('node:url');
+const {Document}=require('./helpers/minidom.cjs');
 const setupURL=pathToFileURL(path.join(__dirname,'../renderer/client_setup.js')).href;
 const centerURL=pathToFileURL(path.join(__dirname,'../renderer/memory_center.js')).href;
 
@@ -26,6 +27,56 @@ test('an unknown external setting result stops further apply attempts',async()=>
  ui.preview={preview_id:'synthetic-preview',operation:'connect'};ui.approval=true;
  await ui.apply();assert.equal(ui.blocked,true);assert.equal(calls,1);
  ui.approval=true;await ui.apply();assert.equal(calls,1);
+});
+test('an unknown shared-store selection stops further attempts after the controls re-render',async t=>{
+ const {ClientSetup}=await import(setupURL);
+ const priorDocument=global.document,document=new Document();
+ global.document=document;
+ t.after(()=>{if(priorDocument===undefined)delete global.document;else global.document=priorDocument;});
+ const root=document.createElement('div');document.body.append(root);
+ let calls=0;
+ const ui=new ClientSetup(root,{api:{sharedStore:async()=>{
+  calls++;
+  return {ok:false,code:'STORE_SELECTION_OUTCOME_UNKNOWN',write_outcome:'UNKNOWN'};
+ }}});
+ ui.store={preview:{token:'synthetic',target_database:'/synthetic/next/memory.sqlite3'}};
+ ui.render();
+ async function approve(){
+  const card=root.querySelector('#setup-store .setup-preview');
+  const check=card.querySelector('input'),button=card.querySelector('button');
+  check.checked=true;await check.dispatchEvent({type:'change'});
+  return button;
+ }
+ await (await approve()).click();
+ assert.equal(calls,1);assert.equal(ui.blocked,true);
+ const retry=await approve();assert.equal(retry.disabled,true);
+ await retry.click();
+ assert.equal(calls,1);
+});
+test('first-use recovery requires readback when its result is unknown',async t=>{
+ const previousDocument=global.document,previousWindow=global.window,document=new Document();
+ global.document=document;
+ t.after(()=>{
+  if(previousDocument===undefined)delete global.document;else global.document=previousDocument;
+  if(previousWindow===undefined)delete global.window;else global.window=previousWindow;
+ });
+ for(const id of ['pick','create','approval','project','location','status','pending-setup','recover-approval','recover','pending-approval','inspect-pending','recovery']){
+  const node=document.createElement('div');node.id=id;document.body.append(node);
+ }
+ let calls=0;
+ global.window={firstUse:{async request({action}){
+  if(action==='status')return {blocked:true,can_recover:true};
+  calls++;
+  return {ok:false,code:'SYNTHETIC_UNKNOWN',write_outcome:'UNKNOWN'};
+ }}};
+ await import(pathToFileURL(path.join(__dirname,'../renderer/onboarding.js')).href);
+ const approval=document.getElementById('recover-approval'),button=document.getElementById('recover');
+ approval.checked=true;approval.onchange();assert.equal(button.disabled,false);
+ await button.onclick();
+ assert.equal(calls,1);assert.equal(approval.checked,false);assert.equal(approval.disabled,true);
+ approval.checked=true;approval.onchange();assert.equal(button.disabled,true);
+ await button.onclick();
+ assert.equal(calls,1);
 });
 test('a selected local model becoming unavailable never changes the user choice to rules',async()=>{
  const {MemoryCenter}=await import(centerURL);

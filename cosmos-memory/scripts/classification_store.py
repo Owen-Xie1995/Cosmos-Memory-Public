@@ -61,10 +61,7 @@ def schema(con):
     con.execute('CREATE INDEX IF NOT EXISTS ix_classification_memory ON classification_proposal(memory_id,created_at)')
     # Early local.10 candidates cached full source-bearing responses. Replace
     # those caches with references inside this same Core transaction.
-    for row in con.execute(
-        'SELECT request_id,result FROM classification_request WHERE result NOT LIKE ?',
-        ('%"' + REQUEST_REFERENCE_FORMAT + '"%',),
-    ).fetchall():
+    for row in con.execute('SELECT request_id,result FROM classification_request').fetchall():
         value=json.loads(row['result'])
         if value.get('format')!=REQUEST_REFERENCE_FORMAT:
             con.execute('UPDATE classification_request SET result=? WHERE request_id=?',

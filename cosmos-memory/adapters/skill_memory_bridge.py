@@ -9,7 +9,6 @@ import re
 from pathlib import Path
 import selectors
 import signal
-import sqlite3
 import subprocess
 import sys
 import time
@@ -47,7 +46,7 @@ def bounded(argv, payload=None, timeout=20):
     env.update({'PATH':os.path.dirname(sys.executable), 'PYTHONNOUSERSITE':'1','PYTHONDONTWRITEBYTECODE':'1','PYTHONIOENCODING':'utf-8'})
     p=subprocess.Popen(argv, stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
         env=env, cwd=ROOT, start_new_session=(os.name=='posix'), close_fds=True)
-    start=time.monotonic(); out=bytearray(); err=bytearray(); sel=None
+    start=time.monotonic(); out=bytearray(); err=bytearray(); cleanup=True
     try:
         p.stdin.write(payload or b''); p.stdin.close()
         sel=selectors.DefaultSelector(); sel.register(p.stdout,selectors.EVENT_READ,out); sel.register(p.stderr,selectors.EVENT_READ,err)
@@ -61,20 +60,15 @@ def bounded(argv, payload=None, timeout=20):
         p.wait(timeout=max(.1,timeout-(time.monotonic()-start)))
     except BaseException:
         if p.poll() is None:
-            try:
-                if os.name=='posix': os.killpg(p.pid,signal.SIGTERM)
-                else: p.terminate()
-            except ProcessLookupError: pass
+            if os.name=='posix': os.killpg(p.pid,signal.SIGTERM)
+            else: p.terminate()
             try: p.wait(timeout=1)
             except subprocess.TimeoutExpired:
-                try:
-                    if os.name=='posix': os.killpg(p.pid,signal.SIGKILL)
-                    else: p.kill()
-                except ProcessLookupError: pass
+                if os.name=='posix': os.killpg(p.pid,signal.SIGKILL)
+                else: p.kill()
                 p.wait(timeout=2)
         raise
     finally:
-        if sel is not None: sel.close()
         p.stdout.close(); p.stderr.close()
     return {'pid':p.pid,'exit_code':p.returncode,'elapsed_seconds':round(time.monotonic()-start,4),
             'reaped':p.poll() is not None,'stdout':bytes(out),'stderr':bytes(err)}
@@ -96,12 +90,12 @@ def _path(database, initializing=False):
         require(not p.parent.exists(),'ALREADY_EXISTS')
     else:
         require(marker.is_file() and not marker.is_symlink(),'SYNTHETIC_MARKER_MISSING')
-        require(marker.read_text(encoding='utf-8')=='cosmos-u1-synthetic-root-v1\n','DATABASE_BINDING_MISMATCH')
+        require(marker.read_text()=='cosmos-u1-synthetic-root-v1\n','DATABASE_BINDING_MISMATCH')
         require(p.is_file(),'DATABASE_MISSING')
     return p
 
 def core(database, *args):
-    raw=bounded([sys.executable,'-I','-S','-B',str(SCRIPTS/'cosmos.py'),'--db',str(database),*args])
+    raw=bounded([sys.executable,'-S','-B',str(SCRIPTS/'cosmos.py'),'--db',str(database),*args])
     require(raw['exit_code']==0,'CORE_REJECTED')
     value=(strict_json(raw['stdout']) if args[0] in ('show','list','search') else raw['stdout'].decode('utf-8','strict'))
     return value, {k:v for k,v in raw.items() if k not in ('stdout','stderr')}
@@ -120,7 +114,7 @@ def write(payload):
     if action=='initialize':
         require(set(op)=={'action'})
         p.parent.mkdir(mode=0o700,parents=True)
-        (p.parent/'.cosmos-u1-synthetic').write_text('cosmos-u1-synthetic-root-v1\n',encoding='utf-8')
+        (p.parent/'.cosmos-u1-synthetic').write_text('cosmos-u1-synthetic-root-v1\n')
         data,proc=core(p,'init'); os.chmod(p,0o600)
         result.update(action=action,core_process=proc,last_write={'action':action,'status':'initialized'})
     elif action=='add':
@@ -128,8 +122,8 @@ def write(payload):
         for k,limit in [('title',160),('content',1200),('source',240)]:
             require(type(op[k]) is str and 0<len(op[k].strip())<=limit and '\x00' not in op[k])
         require(op['source'].startswith('synthetic://paperharbor-u1/'),'SYNTHETIC_SOURCE_REQUIRED')
-        data,proc=core(p,'add',f'--galaxy={GALAXY}','--kind=decision',f"--title={'paperharbor · '+op['title']}",
-                       f"--content={'[SYNTHETIC DEMO] '+op['content']}",f"--source={op['source']}",'--privacy=public')
+        data,proc=core(p,'add','--galaxy',GALAXY,'--kind','decision','--title','paperharbor · '+op['title'],
+                       '--content','[SYNTHETIC DEMO] '+op['content'],'--source',op['source'],'--privacy','public')
         require(re.fullmatch(r'star-[0-9a-f]{12} \(draft; approval required\)\n',data) is not None,'CORE_OUTPUT_INVALID')
         mid=data.split()[0]; row=_visible(p,mid); require(row['status']=='draft','DRAFT_REQUIRED')
         result.update(action=action,core_process=proc,last_write={'action':action,'memory_id':mid,'status':row['status'],'title':row['title']})
@@ -196,7 +190,7 @@ def main():
         value=(write if sys.argv[1]=='writer' else read)(payload)
         encoded=json_bytes(value); require(len(encoded)<=MAX_OUTPUT,'OUTPUT_LIMIT')
         sys.stdout.buffer.write(encoded); return 0
-    except (BridgeError,OSError,ValueError,KeyError,sqlite3.Error,subprocess.SubprocessError) as exc:
+    except (BridgeError,OSError,ValueError,KeyError) as exc:
         code=getattr(exc,'code','OPERATION_BLOCKED')
         sys.stdout.buffer.write(json_bytes({'format':FORMAT,'ok':False,'code':code,'permissions':PERMISSIONS})); return 10
 
