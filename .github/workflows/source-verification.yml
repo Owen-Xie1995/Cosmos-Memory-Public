@@ -32,6 +32,9 @@ jobs:
       - name: Install and use the Skill from source
         shell: bash
         run: python3 -I -S -B scripts/test_source_skill.py
+      - name: Check the archived RC9 Skill on a fresh synthetic store
+        shell: bash
+        run: python3 -I -S -B rc9/scripts/test_source_skill.py
       - name: Set up Node 24.14.1
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
         with:

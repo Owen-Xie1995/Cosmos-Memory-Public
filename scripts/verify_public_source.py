@@ -6,19 +6,21 @@ from pathlib import Path, PurePosixPath
 import re
 import runpy
 import subprocess
+import sys
 
 
 ROOT = Path(__file__).resolve().parents[1]
 FILE_LIST = 'PUBLIC_FILES.txt'
 LICENSE_SHA256 = 'cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30'
 SOURCE_SUFFIXES = {'.cjs', '.css', '.html', '.js', '.json', '.md', '.py', '.sh', '.txt', '.yml'}
-DEMO_PROVENANCE = 'docs/demo/local12-r2/provenance.json'
-DEMO_MEDIA_PREFIX = 'docs/demo/local12-r2/'
+DEMO_FOLDERS = ('docs/demo/local12-r2', 'docs/demo/rc9')
 DEMO_MEDIA_SIGNATURES = {
     '.gif': (b'GIF89a', b'GIF87a'),
     '.png': (b'\x89PNG\r\n\x1a\n',),
 }
 VERIFIED_DEMO_MEDIA = {
+    'docs/demo/rc9/night-sail-en.gif': 'bedf065ab0c1c9419eccedc6d35e9739c4cc099f50bba8c327d96be26e1b7c84',
+    'docs/demo/rc9/night-sail-zh.gif': '149ac569c879d38a84a730319d378b244624a9dd643422ca06da1768c9aca721',
     'docs/demo/local12-r2/developer.png': '28db856c4aa9a6dc0cbe7e3e1f196fa44d24bc253feda260343d00f5b172ada6',
     'docs/demo/local12-r2/overview.png': '2d675fa5af15bbb7b6a9d9c98ac98a2d02750cfe0142ad24b23c13d224223109',
     'docs/demo/local12-r2/universe.png': '7cafb981f9e08c014a6e294eac8432aeec5deba1b0448096287fc9c4241e83aa',
@@ -89,8 +91,9 @@ def verify_file(name):
             f'Invalid source path: {name}')
     require(not EXCLUDED_PATHS.intersection(part.lower() for part in path.parts),
             f'Excluded directory or document: {name}')
+    area = path.relative_to('rc9') if path.parts[0] == 'rc9' else path
     require(name in HIDDEN_SOURCE or (not any(part.startswith('.') for part in path.parts)
-            and (len(path.parts) == 1 or path.parts[0] in ALLOWED_DIRS)), f'Unexpected source area: {name}')
+            and (len(area.parts) == 1 or area.parts[0] in ALLOWED_DIRS)), f'Unexpected source area: {name}')
     file = ROOT / name
     require(file.is_file() and file.resolve() == file, f'Expected a regular source file: {name}')
     data = file.read_bytes()
@@ -100,18 +103,24 @@ def verify_file(name):
         require(signatures and data.startswith(signatures), f'Unexpected demo media header: {name}')
         require(hashlib.sha256(data).hexdigest() == VERIFIED_DEMO_MEDIA[name], f'Demo media checksum differs: {name}')
         return 'media'
-    require(name in UNSUFFIXED or path.suffix in SOURCE_SUFFIXES, f'Unexpected source extension: {name}')
+    require(str(area) in UNSUFFIXED or path.suffix in SOURCE_SUFFIXES, f'Unexpected source extension: {name}')
     require(b'\0' not in data, f'Binary data: {name}')
     data.decode('utf-8')
     return 'text'
 
 
 def verify_demo_provenance(expected):
-    require({DEMO_PROVENANCE, *VERIFIED_DEMO_MEDIA} <= set(expected), 'Missing verified demo media or provenance')
-    provenance = json.loads((ROOT / DEMO_PROVENANCE).read_text(encoding='utf-8'))
-    require(provenance.get('synthetic_only') is True and provenance.get('private_data_used') is False,
-            'Demo provenance must be synthetic-only without private data')
-    recorded = {DEMO_MEDIA_PREFIX + name: digest for name, digest in provenance.get('media_sha256', {}).items()}
+    recorded = {}
+    for folder in DEMO_FOLDERS:
+        manifest = folder + '/provenance.json'
+        require(manifest in expected, 'Missing demo provenance')
+        provenance = json.loads((ROOT / manifest).read_text(encoding='utf-8'))
+        require(provenance.get('synthetic_only') is True and provenance.get('private_data_used') is False,
+                'Demo provenance must be synthetic-only without private data')
+        for name, digest in provenance['media_sha256'].items():
+            path = folder + '/' + name
+            require(path in expected, 'Missing verified demo media')
+            recorded[path] = digest
     require(recorded == VERIFIED_DEMO_MEDIA, 'Demo provenance media_sha256 differs from verified allowlist')
 
 
@@ -132,6 +141,13 @@ def main():
     verify_demo_provenance(expected)
     license_data = (ROOT / 'LICENSE').read_bytes()
     require(hashlib.sha256(license_data).hexdigest() == LICENSE_SHA256, 'Apache-2.0 license text differs')
+    # The two build tools import distinct modules named common and python_runtime.
+    # Give each source lock its own interpreter and import path.
+    subprocess.run([sys.executable, '-I', '-S', '-B', '-c',
+                    "import runpy; build = runpy.run_path('scripts/p2/build.py'); "
+                    "files, _, _ = build['verified_source'](); build['verified_dependency_lock'](); "
+                    "print(f'RC9: {len(files)} locked source inputs and dependency lock verified.')"],
+                   cwd=ROOT / 'rc9', check=True)
     build = runpy.run_path(str(ROOT / 'scripts/p2/build.py'))
     staged_files, _, _ = build['verified_source']()
     build['verified_dependency_lock']()

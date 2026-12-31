@@ -1,0 +1,155 @@
+:root {
+  font: 15px/1.65 system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #f4f1ec;
+  background: #111421;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+body { margin: 0; }
+main { max-width: 720px; padding: 26px 28px 34px; margin: auto; }
+.topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid #2b3044;
+}
+.brand-line {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.brand-line strong { font-size: 15px; letter-spacing: 0.01em; color: #f4f1ec; }
+.eyebrow {
+  font-size: 11px;
+  color: #c7bede;
+  border: 1px solid #4c4663;
+  background: #1d1f33;
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+h1 { font-size: 25px; line-height: 1.35; margin: 0 0 8px; }
+h2 { font-size: 17px; line-height: 1.4; margin: 0 0 10px; }
+p { overflow-wrap: anywhere; margin: 0 0 10px; }
+.intro { color: #d6d2e3; margin-bottom: 14px; }
+.muted { color: #b5afca; font-size: 13px; }
+button, input {
+  font: inherit;
+  border: 1px solid #4a4e65;
+  border-radius: 10px;
+  padding: 9px 15px;
+}
+button {
+  background: #f3ab72;
+  color: #1c191f;
+  font-weight: 600;
+  cursor: pointer;
+}
+button:hover:not(:disabled) { filter: brightness(1.06); }
+button.quiet {
+  background: #1c2133;
+  color: #e6e2f0;
+  border-color: #464c66;
+  font-weight: 500;
+  padding: 6px 12px;
+  font-size: 13px;
+}
+button.quiet:hover:not(:disabled) { border-color: #f3ab72; color: #f3ab72; filter: none; }
+button:disabled { opacity: 0.45; cursor: default; }
+button:focus-visible, input:focus-visible { outline: 2px solid #f3ab72; outline-offset: 2px; }
+input:not([type=checkbox]) {
+  width: 100%;
+  margin: 6px 0 4px;
+  background: #141827;
+  color: inherit;
+}
+.notice {
+  background: #232236;
+  border: 1px solid #6b5f84;
+  padding: 12px 14px;
+  border-radius: 12px;
+  color: #dfd9ec;
+  font-size: 14px;
+  margin-bottom: 18px;
+}
+.card {
+  background: #181c2c;
+  border: 1px solid #2e344b;
+  border-radius: 14px;
+  padding: 18px 20px;
+  margin: 14px 0;
+}
+.existing-card { border-color: #5b5375; }
+.recovery-card { border-color: #7c6244; background: #211e24; }
+.existing-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+  margin-bottom: 10px;
+}
+.existing-head h2 { margin: 0; }
+.status-pill {
+  display: inline-flex;
+  align-items: center;
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 10px;
+  border-radius: 999px;
+  border: 1px solid #6a5f85;
+  background: #26233a;
+  color: #d7cef0;
+}
+.status-pill[data-tone="checking"] { border-color: #5d7ea6; background: #1a2638; color: #a8d0ff; }
+.status-pill[data-tone="warn"] { border-color: #9e754a; background: #31251b; color: #f7c58c; }
+.status-pill[data-tone="danger"] { border-color: #9c535f; background: #361f26; color: #ffb8c2; }
+.status-pill[data-tone="ok"] { border-color: #4f8a6e; background: #182e26; color: #a7e8c6; }
+.existing-summary { color: #ece8f3; margin-bottom: 12px; }
+.existing-steps {
+  margin: 0 0 14px;
+  padding-left: 20px;
+  color: #d1cde0;
+  font-size: 14px;
+}
+.existing-steps li { margin: 5px 0; }
+.meta-box {
+  display: grid;
+  gap: 4px;
+  background: #121523;
+  border: 1px solid #2a3046;
+  border-radius: 10px;
+  padding: 10px 12px;
+  margin: 10px 0;
+}
+.meta-label { font-size: 12px; color: #b5afca; }
+.meta-box code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12px;
+  color: #e8e3f5;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+.code-box code { color: #f3ab72; }
+.recheck-area {
+  margin-top: 14px;
+  padding-top: 14px;
+  border-top: 1px solid #2c3147;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 8px;
+}
+.recheck-area .muted { margin: 0; }
+.path-note { margin-top: 10px; font-size: 13px; color: #cac4da; }
+.check { display: flex; gap: 10px; align-items: flex-start; margin: 14px 0; font-size: 14px; }
+.check input { margin-top: 5px; flex: 0 0 auto; }
+small { display: block; margin-top: 18px; color: #b5afca; }
+#status { color: #f3ab72; white-space: pre-wrap; margin: 14px 0 6px; min-height: 1.4em; font-size: 14px; }
+@media (max-width: 600px) {
+  main { padding: 18px 16px 26px; }
+  .card { padding: 14px 15px; }
+}
