@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"/>
+<title>Cosmos Memory • 3D Vector Universe</title>
+<style>
+:root{color-scheme:dark;--ink:#e4efff;--muted:#8ca4c8;--panel:#06152adf;--line:#375470a3;--accent:#6df5ec}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;background:#020816;color:var(--ink);font:14px/1.45 system-ui,-apple-system,"Noto Sans TC",sans-serif}
+#space{display:block;width:100vw;height:100vh;cursor:grab;touch-action:none}#space:active{cursor:grabbing}
+#hud{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.panel{pointer-events:auto;position:absolute;top:22px;left:22px;width:328px;max-height:calc(100vh - 44px);overflow-y:auto;border:1px solid #406d8b77;border-radius:16px;background:linear-gradient(135deg,#06182bef,#071025e6);box-shadow:0 20px 60px #000a,0 0 28px #05b9d50c;backdrop-filter:blur(16px);padding:18px 18px 17px}
+.eyebrow{font-size:10px;letter-spacing:.25em;color:var(--accent);font-weight:700}.heading{font-size:22px;font-weight:650;letter-spacing:.03em;margin:5px 0 0}.sub{font-size:12px;color:var(--muted);line-height:1.6;margin:7px 0 13px}
+label{display:block;color:#98b8d7;font-size:11px;letter-spacing:.11em;margin-top:10px;margin-bottom:6px}input,select{width:100%;border:1px solid #345774;background:#081b31;color:#e6f7ff;border-radius:9px;padding:10px;font:inherit;outline:none}input:focus,select:focus{border-color:var(--accent);box-shadow:0 0 0 2px #51eee526}
+.stack{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:13px}.ctrl{font:inherit;color:#c5e4f5;background:#102b40;border:1px solid #335c78;border-radius:9px;padding:9px 7px;cursor:pointer}.ctrl:hover{background:#15435a}.ctrl.active{border-color:#56ead2;color:#a2fff6}
+.statline{display:flex;gap:6px;flex-wrap:wrap;margin-top:14px}.pill{font-size:11px;background:#133049;border:1px solid #294862;border-radius:30px;padding:5px 9px;color:#bbd4e8}.pill.s{color:#86e8df}
+.legend{border-top:1px solid #2f4558;margin-top:16px;padding-top:13px;color:#92aec5;font-size:11px;display:grid;gap:5px}.key{display:flex;gap:9px;align-items:center}.key i{display:inline-block;border-radius:50%;height:7px;width:7px;background:#6df5ec;box-shadow:0 0 12px currentColor}
+#detail{position:absolute;right:22px;top:22px;width:328px;max-height:calc(100vh - 44px);overflow:auto;pointer-events:auto;background:linear-gradient(145deg,#071b32f3,#071329ed);border:1px solid #44748c99;border-radius:16px;padding:20px;box-shadow:0 15px 60px #000b;display:none;backdrop-filter:blur(16px)}#detail.show{display:block}
+#detail h2{font-size:20px;line-height:1.35;margin:9px 28px 13px 0}#detail p{line-height:1.8;color:#c5d9ee;white-space:pre-wrap;overflow-wrap:anywhere}
+.meta{font-size:12px;color:#8ca6c8;margin:6px 0;overflow-wrap:anywhere}.close{position:absolute;right:14px;top:10px;background:transparent;color:#b8d9e8;border:0;font-size:23px;cursor:pointer}.tag{display:inline-block;border-radius:20px;border:1px solid #3b6078;padding:2px 7px;margin-right:6px;font-size:10px}
+#bottom{position:absolute;bottom:21px;left:50%;transform:translateX(-50%);text-align:center;pointer-events:none;color:#8eb5cb;font-size:11px;letter-spacing:.06em;text-shadow:0 1px 7px #000;background:#02102699;border:1px solid #2d50646a;border-radius:22px;padding:10px 18px;max-width:92vw}
+#orientation{position:absolute;right:26px;bottom:26px;color:#a8e8ef;font:11px ui-monospace,monospace;text-align:right;text-shadow:0 0 10px #67e5e7}
+#empty{color:#9fbeda;display:none;margin:16px 0 0;font-size:13px}
+@media(max-width:800px){.panel{left:10px;top:10px;width:min(300px,calc(100vw - 20px));padding:12px;max-height:45vh}.heading{font-size:17px}#detail{top:auto;bottom:10px;right:10px;left:10px;width:auto;max-height:43vh;padding:14px}#bottom{bottom:9px;font-size:10px}#orientation{display:none}}
+</style></head><body>
+<canvas id="space" aria-label="可用滑鼠旋轉和縮放的三維記憶宇宙"></canvas>
+<div id="hud"><section class="panel" aria-label="記憶宇宙控制台">
+<div class="eyebrow">MEMORY / VECTOR SPACE</div><div class="heading">COSMOS <span style="font-weight:300;color:#64e7f2">3D</span></div>
+<p class="sub">每顆星是有來源的記憶。拖曳旋轉宇宙，滾輪穿梭星團，選取星星檢視內容。<br/><span id="mode"></span></p>
+<label for="query">記憶檢索</label><input type="search" id="query" placeholder="輸入主題、來源、決策…" autocomplete="off"/>
+<label for="galaxy">探索星系</label><select id="galaxy"><option value="">全部星系</option></select>
+<div class="stack"><button class="ctrl" id="reset">◎ 重置視角</button><button class="ctrl" id="rotate">⟳ 自動旋轉</button><button class="ctrl active" id="edges">⌁ 關聯連線</button><button class="ctrl" id="focus">✦ 聚焦星系</button></div>
+<div class="statline"><span class="pill s" id="nodecount">0 顆記憶</span><span class="pill" id="galcount">0 星系</span><span class="pill" id="linkcount">0 條關聯</span></div>
+<div class="legend"><div class="key"><i style="background:#5df6df"></i>已確認：青綠星</div><div class="key"><i style="background:#ffc17a"></i>未確認：琥珀星</div><div class="key"><i style="background:#8297b4"></i>已淘汰：灰藍星</div><div class="key" style="opacity:.75">布局說明：星星的 3D 位置不等於原始高維向量</div></div>
+<p id="empty">目前沒有符合的記憶。</p>
+</section>
+<aside id="detail" aria-label="選取記憶內容"><button id="close" class="close" title="關閉">×</button><div class="eyebrow">SELECTED MEMORY / STAR</div><h2 id="dt"></h2><div class="meta" id="dm"></div><p id="dc"></p><div class="meta" id="ds"></div><div id="dl" style="margin-top:10px"></div></aside>
+<div id="bottom">DRAG 旋轉　•　SCROLL 縮放　•　CLICK 檢視　•　搜尋定位</div>
+<div id="orientation">3D • X / Y / Z</div></div>
+<script>
+'use strict';
+const universe = __COSMOS_DATA__;
+const $=id=>document.getElementById(id);
+const canvas=$('space'),ctx=canvas.getContext('2d',{alpha:false});
+const nodes=universe.nodes||[],links=universe.links||[];
+const byId=new Map(nodes.map(n=>[n.id,n]));const centers=universe.centers||{};
+const galaxies=[...new Set(nodes.map(n=>n.galaxy))].sort();
+for(const g of galaxies){let opt=document.createElement('option');opt.value=g;opt.textContent=g;$('galaxy').appendChild(opt)}
+const palette=['#54eddf','#78c3ff','#d8adff','#ffd286','#83f3a8','#ff92aa'];
+const galaxyColors=new Map(galaxies.map((g,i)=>[g,palette[i%palette.length]]));
+let yaw=-.34,pitch=.25,distance=1320,target=[0,0,0],selected=null,hovered=null,drag=null,rotating=false,showLinks=true,lastPointer={x:0,y:0};
+let W=0,H=0,dpr=1,lastTime=0;
+let sizeScale=1;
+const rand=(seed)=>{let a=seed|0;return()=>{a|=0;a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296}};
+const rng=rand(4103);const dust=Array.from({length:350},()=>({u:rng(),v:rng(),r:.25+rng()*1.1,a:.12+rng()*.42}));
+function tint(hex,alpha=1){let h=hex.replace('#','');let r=parseInt(h.slice(0,2),16),g=parseInt(h.slice(2,4),16),b=parseInt(h.slice(4,6),16);return `rgba(${r},${g},${b},${alpha})`}
+function resize(){dpr=Math.min(2,window.devicePixelRatio||1);W=window.innerWidth;H=window.innerHeight;canvas.width=Math.floor(W*dpr);canvas.height=Math.floor(H*dpr);ctx.setTransform(dpr,0,0,dpr,0,0);sizeScale=Math.max(.75,Math.min(1.25,Math.min(W,H)/750))}
+function transform(v){const x=v[0]-target[0],y=v[1]-target[1],z=v[2]-target[2];let cy=Math.cos(yaw),sy=Math.sin(yaw),cp=Math.cos(pitch),sp=Math.sin(pitch);let ax=cy*x+sy*z,az=-sy*x+cy*z;return [ax,cp*y-sp*az,sp*y+cp*az]}
+function proj(v){const a=transform(v),depth=distance-a[2];if(depth<65)return null;const factor=Math.min(4,820/depth)*sizeScale;return {x:W*.565+a[0]*factor,y:H*.5-a[1]*factor,d:depth,s:factor}}
+function match(n){let q=$('query').value.trim().toLocaleLowerCase();let g=$('galaxy').value;return (!g||n.galaxy===g)&&(!q||[n.title,n.content,n.galaxy,n.source,n.kind,...(n.tags||[])].some(x=>String(x).toLocaleLowerCase().includes(q)))}
+function starRadius(n,p){return Math.max(2.1,Math.min(10,(n.status==='confirmed'?4.1:3.6)*p.s))}
+function getHits(){let q=$('query').value.trim(),g=$('galaxy').value;return nodes.filter(n=>match(n))}
+function draw(time){const t=time||0;let bg=ctx.createRadialGradient(W*.56,H*.52,10,W*.52,H*.55,Math.max(W,H)*.83);bg.addColorStop(0,'#081f36');bg.addColorStop(.55,'#041326');bg.addColorStop(1,'#01050e');ctx.fillStyle=bg;ctx.fillRect(0,0,W,H);
+for(let i=0;i<dust.length;i++){let st=dust[i],x=st.u*W,y=st.v*H;ctx.beginPath();ctx.fillStyle=`rgba(150,204,238,${st.a*(.88+.12*Math.sin(t/2300+i))})`;ctx.arc(x,y,st.r,0,Math.PI*2);ctx.fill()}
+const hits=getHits(),visible=new Set(hits.map(n=>n.id));$('nodecount').textContent=`${hits.length} 顆記憶`;$('galcount').textContent=`${galaxies.length} 星系`;$('linkcount').textContent=`${links.length} 條關聯`;$('empty').style.display=hits.length?'none':'block';
+// Project every node into the same rotatable XYZ coordinate system.
+const projected=new Map();for(const n of nodes){const p=proj(n.position);if(p)projected.set(n.id,p)}
+// Perspective orbit rings and galaxy anchors.
+for(const g of galaxies){if($('galaxy').value&&$('galaxy').value!==g)continue;let c=centers[g];if(!c)continue;const col=galaxyColors.get(g);const radius=115;let last=null;for(let i=0;i<=90;i++){let a=i*Math.PI*2/90;let v=[c[0]+radius*Math.cos(a),c[1]+radius*.30*Math.sin(a),c[2]+radius*Math.sin(a)];let p=proj(v);if(i===0){if(p){ctx.beginPath();ctx.moveTo(p.x,p.y)}}else if(p){ctx.lineTo(p.x,p.y)}last=p}
+ctx.lineWidth=1;ctx.strokeStyle=tint(col,.16);ctx.stroke();const cent=proj(c);if(cent){ctx.font='600 12px system-ui';ctx.textAlign='center';ctx.fillStyle=tint(col,.66);ctx.fillText('✧ '+g,cent.x,cent.y-105*(cent.s||1))}}
+if(showLinks){for(const link of links){const a=projected.get(link.from_id),b=projected.get(link.to_id);if(!a||!b)continue;const highlighted=visible.has(link.from_id)&&visible.has(link.to_id);ctx.beginPath();ctx.moveTo(a.x,a.y);ctx.lineTo(b.x,b.y);ctx.lineWidth=link.relation==='supersedes'?1.45:.85;ctx.strokeStyle=link.relation==='contradicts'?`rgba(255,137,119,${highlighted?.45:.1})`:`rgba(94,191,233,${highlighted?.24:.065})`;ctx.stroke()}}
+const sorted=nodes.filter(n=>projected.has(n.id)).sort((a,b)=>projected.get(b.id).d-projected.get(a.id).d);
+for(const n of sorted){const p=projected.get(n.id),on=visible.has(n.id),strong=(selected===n.id||hovered===n.id),col=n.status==='draft'?'#ffc27a':n.status==='deprecated'?'#7992af':galaxyColors.get(n.galaxy);const rad=starRadius(n,p)*(strong?1.5:1);let a=on?1:.12;
+const glow=ctx.createRadialGradient(p.x,p.y,1,p.x,p.y,rad*(strong?6:4));glow.addColorStop(0,tint(col,.36*a));glow.addColorStop(.3,tint(col,.16*a));glow.addColorStop(1,tint(col,0));ctx.fillStyle=glow;ctx.beginPath();ctx.arc(p.x,p.y,rad*(strong?6:4),0,Math.PI*2);ctx.fill();
+ctx.beginPath();ctx.fillStyle=tint(col,a*(.85+.15*Math.sin(t*.0017+n.id.length)));ctx.arc(p.x,p.y,rad,0,Math.PI*2);ctx.fill();ctx.strokeStyle=tint('#e4ffff',a*.76);ctx.lineWidth=.7;ctx.stroke();
+if(strong){ctx.beginPath();ctx.arc(p.x,p.y,rad+8,0,2*Math.PI);ctx.strokeStyle=tint(col,.8);ctx.lineWidth=.95;ctx.stroke();ctx.font='600 13px system-ui';ctx.textAlign='left';ctx.fillStyle='#f3fdff';ctx.fillText(n.title,p.x+16,p.y-12)} }
+// Mini XYZ gizmo uses exactly the same orientation transform.
+const ox=W-85,oy=H-85,ax=[[80,0,0],[0,80,0],[0,0,80]],names=['X','Y','Z'],cols=['#fc8f92','#98e0ae','#91baff'];for(let i=0;i<3;i++){let r=transform([target[0]+ax[i][0],target[1]+ax[i][1],target[2]+ax[i][2]]),norm=65/80;ctx.strokeStyle=cols[i];ctx.lineWidth=2;ctx.beginPath();ctx.moveTo(ox,oy);ctx.lineTo(ox+r[0]*norm,oy-r[1]*norm);ctx.stroke();ctx.font='11px ui-monospace';ctx.fillStyle=cols[i];ctx.fillText(names[i],ox+r[0]*norm+3,oy-r[1]*norm-3)}}
+function hitAt(x,y){let best=null,bestD=18;for(const n of nodes){if(!match(n))continue;let p=proj(n.position);if(!p)continue;let d=Math.hypot(x-p.x,y-p.y);if(d<bestD){bestD=d;best=n}}return best}
+function showDetail(n){selected=n?.id||null;$('detail').classList.toggle('show',!!n);if(!n)return;$('dt').textContent=n.title;$('dm').textContent=`${n.galaxy}  ·  ${n.kind}  ·  ${n.status}`;$('dc').textContent=n.content;$('ds').textContent=`來源：${n.source}\n記憶 ID：${n.id}`;let el=$('dl');el.replaceChildren();for(const l of links.filter(l=>l.from_id===n.id||l.to_id===n.id).slice(0,12)){let other=byId.get(l.from_id===n.id?l.to_id:l.from_id);if(!other)continue;let b=document.createElement('button');b.className='ctrl';b.style.cssText='display:block;width:100%;text-align:left;margin:5px 0;font-size:11px';b.textContent=`${l.relation} → ${other.title}`;b.addEventListener('click',()=>{showDetail(other);target=[...other.position]});el.appendChild(b)}}
+canvas.addEventListener('pointerdown',e=>{drag={x:e.clientX,y:e.clientY,yaw,pitch,moved:false};canvas.setPointerCapture(e.pointerId)});
+canvas.addEventListener('pointermove',e=>{lastPointer={x:e.clientX,y:e.clientY};if(drag){const dx=e.clientX-drag.x,dy=e.clientY-drag.y;drag.moved=Math.hypot(dx,dy)>4;if(drag.moved){yaw=drag.yaw+dx*.006;pitch=Math.max(-1.48,Math.min(1.48,drag.pitch+dy*.006))}}else hovered=hitAt(e.clientX,e.clientY)?.id||null});
+canvas.addEventListener('pointerup',e=>{if(drag&&!drag.moved){const n=hitAt(e.clientX,e.clientY);showDetail(n)}drag=null});
+canvas.addEventListener('pointercancel',()=>drag=null);
+canvas.addEventListener('wheel',e=>{e.preventDefault();distance=Math.max(180,Math.min(3000,distance*Math.exp(e.deltaY*.001)))},{passive:false});
+$('query').addEventListener('input',()=>{const n=getHits()[0];if($('query').value.trim()&&n)hovered=n.id});
+$('galaxy').addEventListener('change',()=>{let g=$('galaxy').value;if(g&&centers[g])target=[...centers[g]];else target=[0,0,0]});
+$('reset').addEventListener('click',()=>{yaw=-.34;pitch=.25;distance=1320;target=[0,0,0];$('galaxy').value='';$('query').value='';showDetail(null)});
+$('rotate').addEventListener('click',()=>{rotating=!rotating;$('rotate').classList.toggle('active',rotating)});
+$('edges').addEventListener('click',()=>{showLinks=!showLinks;$('edges').classList.toggle('active',showLinks)});
+$('focus').addEventListener('click',()=>{const g=$('galaxy').value;if(g&&centers[g]){target=[...centers[g]];distance=460}else if(selected&&byId.has(selected)){target=[...byId.get(selected).position];distance=320}else{target=[0,0,0];distance=780}});
+$('close').addEventListener('click',()=>showDetail(null));
+window.addEventListener('keydown',e=>{if(e.key==='Escape')showDetail(null)});
+function frame(ts){if(rotating&&!drag)yaw+=(ts-lastTime)*.00012;lastTime=ts;draw(ts);requestAnimationFrame(frame)}
+resize();addEventListener('resize',resize);$('mode').textContent=(universe.layout_mode==='pca-from-vectors'?`語意向量 PCA 投影 · ${universe.embedding_dimensions} 維 → 3D`:'示意 3D 星系佈局 · 尚未匯入語意向量') + (nodes.length&&nodes.every(n=>String(n.source).startsWith('synthetic-demo:'))?' · 虛構範例資料':'');requestAnimationFrame(frame);
+</script></body></html>

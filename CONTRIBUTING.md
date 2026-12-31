@@ -1,5 +1,9 @@
 # 貢獻指南 / Contributing
 
+> 主動開發與維護已停止。以下保留既有流程，無法承諾審查、回覆或修補時程。
+>
+> Active development and maintenance have ended. The process below is retained for reference. Review, response and fixes are not guaranteed.
+
 [繁體中文](#繁體中文) · [English](#english) · [測試 / Tests](#checks)
 
 ## 繁體中文
@@ -19,6 +23,10 @@ Keep changes focused and describe the use case, expected behavior, and verificat
 - Update [PUBLIC_FILES.txt](PUBLIC_FILES.txt) when paths in the source tree change. For changes to locked build inputs, update the relevant manifest and checksum. [Build guide](docs/developer/MACOS_ARM64_BUILD.md#english)
 
 ## Checks
+
+根目錄檢查同時核對兩份來源鎖。下方產品測試以既有 Source Preview 為範圍。RC9 試用請見[封存指南](rc9/README.md)。
+
+The root verification script checks both source locks. The product tests below target the existing Source Preview. See the [archive guide](rc9/README.md#english) to try RC9.
 
 從 macOS arm64 的 Git 工作目錄根目錄執行，使用 Python 3.12.9 與 Node 24.14.1。先把準備提交的檔案變更加入 Git 索引。Loopback 測試僅在本機運作。 / Run from the root of a macOS arm64 Git checkout with Python 3.12.9 and Node 24.14.1. Stage the intended file changes first. Loopback tests only use the local host.
 

@@ -1,0 +1,20 @@
+{
+  "format": "cosmos-recorded-demo-v1",
+  "synthetic_only": true,
+  "private_data_used": false,
+  "version": "0.4.0-rc.9",
+  "build": 4209,
+  "source_lock_sha256": "927789aa5dcb0bfeeda7e0287d92b7c44d3aae5e69c06b4541aa1857596eb9a2",
+  "recording": "Electron, isolated profiles and synthetic SQLite fixtures. Store hashes verified before and after capture.",
+  "scenes": [
+    "project",
+    "read-only handoff",
+    "ticket quote in a draft",
+    "confirmed meeting time",
+    "superseded plan in 2D"
+  ],
+  "media_sha256": {
+    "night-sail-en.gif": "bedf065ab0c1c9419eccedc6d35e9739c4cc099f50bba8c327d96be26e1b7c84",
+    "night-sail-zh.gif": "149ac569c879d38a84a730319d378b244624a9dd643422ca06da1768c9aca721"
+  }
+}

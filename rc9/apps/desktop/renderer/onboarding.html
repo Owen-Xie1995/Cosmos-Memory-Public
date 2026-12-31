@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self'">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Cosmos Memory — 第一次使用</title>
+  <link rel="stylesheet" href="onboarding.css">
+</head>
+<body>
+  <main>
+    <header class="topbar">
+      <div class="brand-line">
+        <strong>Cosmos Memory</strong>
+        <span id="brand-badge" class="eyebrow">本機私人記憶</span>
+      </div>
+      <button id="language" type="button" class="quiet" aria-label="Switch language">English</button>
+    </header>
+
+    <h1 id="page-title">讓記憶留在你的掌握中</h1>
+    <p id="page-intro" class="intro">先建立自己的空白記憶庫，再決定是否連接 AI。</p>
+    <div id="page-notice" class="notice">不會讀取舊記憶庫、聊天、檔案或帳號。記憶保存在本機 SQLite，未加密；交給外部 AI 的內容仍須由你選擇與授權。</div>
+
+    <div id="create-flow" hidden>
+      <section class="card">
+        <h2 id="step1-title">1. 選擇儲存位置</h2>
+        <button id="pick" type="button" disabled>選擇資料夾</button>
+        <p id="location" class="path-note">尚未選擇；將在選定位置建立新的「Cosmos Memory」資料夾。</p>
+      </section>
+      <section class="card">
+        <h2 id="step2-title">2. 建立第一個專案</h2>
+        <label id="project-label" for="project">專案名稱</label>
+        <input id="project" maxlength="160" autocomplete="off" placeholder="例如：我的工作">
+        <label class="check"><input id="approval" type="checkbox"><span id="approval-text">我已核對上方位置，同意在此建立新的空白私人記憶庫。</span></label>
+        <button id="create" type="button" disabled>建立並開始</button>
+      </section>
+    </div>
+
+    <section id="existing-store" class="card existing-card" hidden>
+      <div class="existing-head">
+        <span id="existing-badge" class="status-pill" data-tone="warn">需要檢查</span>
+        <h2 id="existing-title">原記憶庫需要檢查</h2>
+      </div>
+      <p id="existing-summary" class="existing-summary"></p>
+      <ul id="existing-steps" class="existing-steps"></ul>
+      <div id="existing-location-wrap" class="meta-box" hidden>
+        <span id="existing-location-label" class="meta-label">已選記憶庫位置</span>
+        <code id="existing-location"></code>
+      </div>
+      <div id="existing-code-wrap" class="meta-box code-box" hidden>
+        <span id="existing-code-label" class="meta-label">狀態代碼</span>
+        <code id="existing-code"></code>
+      </div>
+      <div id="recheck-area" class="recheck-area" hidden>
+        <button id="recheck" type="button" disabled>唯讀重新檢查</button>
+        <p id="recheck-note" class="muted">唯讀檢查，不修改記憶庫，也不會重設或新建。</p>
+      </div>
+    </section>
+
+    <section id="pending-setup" class="card" hidden>
+      <h2 id="pending-title">核對上次初始化</h2>
+      <p id="pending-intro">只核對先前選定的位置；不重新執行建立。</p>
+      <div id="pending-location-wrap" class="meta-box" hidden>
+        <span id="pending-location-label" class="meta-label">先前選定的位置</span>
+        <code id="pending-location"></code>
+      </div>
+      <label class="check"><input id="pending-approval" type="checkbox"><span id="pending-approval-text">我批准讀回上方記憶庫的完整性與專案資訊，成功時使用原庫。</span></label>
+      <button id="inspect-pending" type="button" disabled>核對並開啟原記憶庫</button>
+    </section>
+
+    <section id="recovery" class="card recovery-card" hidden>
+      <h2 id="recovery-title">核對未完成操作</h2>
+      <p id="recovery-intro" class="muted">只核對管理交易與鎖定狀態；不重送未知寫入，不清除原資料。</p>
+      <label class="check"><input id="recover-approval" type="checkbox"><span id="recover-approval-text">批准核對原記憶庫的未完成操作；不重送未知寫入。</span></label>
+      <button id="recover" type="button" disabled>核對並重新開啟</button>
+    </section>
+
+    <p id="status" role="status" aria-live="polite"></p>
+    <small id="page-footer">Your memories. Your models. Your control.</small>
+  </main>
+  <script src="onboarding.js"></script>
+</body>
+</html>

@@ -1,5 +1,9 @@
 # 安全回報 / Security reporting
 
+> 主動開發與維護已停止。以下保留既有流程，無法承諾審查、回覆或修補時程。
+>
+> Active development and maintenance have ended. The process below is retained for reference. Review, response and fixes are not guaranteed.
+
 [繁體中文](#繁體中文) · [English](#english)
 
 ## 繁體中文

@@ -1,0 +1,654 @@
+{
+  "format": "cosmos-recall-terms-r1",
+  "notice": "Inspectable lexical aliases, not translation or semantic understanding. Changes require a new candidate freeze.",
+  "terms": {
+    "backup": [
+      "backup",
+      "backups",
+      "備份",
+      "备份"
+    ],
+    "restore": [
+      "restore",
+      "restoration",
+      "復原",
+      "還原",
+      "恢复",
+      "restoring",
+      "restored"
+    ],
+    "checksum": [
+      "checksum",
+      "sha256",
+      "sha-256",
+      "校驗碼",
+      "校验码",
+      "雜湊",
+      "哈希"
+    ],
+    "database": [
+      "database",
+      "databases",
+      "資料庫",
+      "数据库"
+    ],
+    "storage": [
+      "storage",
+      "persistence",
+      "持久儲存",
+      "儲存",
+      "存储",
+      "持久性",
+      "store",
+      "stores",
+      "記憶庫",
+      "记忆库"
+    ],
+    "transaction": [
+      "transaction",
+      "transactions",
+      "原子交易",
+      "交易",
+      "事务"
+    ],
+    "atomic": [
+      "atomic",
+      "atomicity",
+      "原子性"
+    ],
+    "sqlite": [
+      "sqlite",
+      "sqlite3"
+    ],
+    "json": [
+      "json"
+    ],
+    "encryption": [
+      "encryption",
+      "encrypted",
+      "encrypt",
+      "加密"
+    ],
+    "key": [
+      "encryption key",
+      "secret key",
+      "金鑰",
+      "密钥"
+    ],
+    "rotation": [
+      "rotation",
+      "rotate",
+      "輪替",
+      "轮换"
+    ],
+    "permission": [
+      "permission",
+      "permissions",
+      "authorization",
+      "授權",
+      "權限",
+      "权限",
+      "授权"
+    ],
+    "privacy": [
+      "privacy",
+      "private",
+      "隱私",
+      "隐私",
+      "私人"
+    ],
+    "retention": [
+      "retention",
+      "保留期限",
+      "保存期限",
+      "保留天數",
+      "保留期",
+      "retain",
+      "preserve",
+      "保留"
+    ],
+    "capacity": [
+      "capacity",
+      "容量",
+      "筆數上限",
+      "容量上限",
+      "limit",
+      "limits",
+      "上限"
+    ],
+    "memory_usage": [
+      "memory usage",
+      "ram",
+      "rss",
+      "記憶體",
+      "内存"
+    ],
+    "latency": [
+      "latency",
+      "延遲",
+      "延迟"
+    ],
+    "cache": [
+      "cache",
+      "caching",
+      "快取",
+      "缓存"
+    ],
+    "index": [
+      "index",
+      "indexes",
+      "indexing",
+      "索引"
+    ],
+    "search": [
+      "search",
+      "retrieval",
+      "recall",
+      "搜尋",
+      "檢索",
+      "召回",
+      "检索",
+      "搜索",
+      "查詢",
+      "query",
+      "queries",
+      "讀取",
+      "读取",
+      "read"
+    ],
+    "classification": [
+      "classification",
+      "classify",
+      "分類",
+      "分类"
+    ],
+    "manual": [
+      "manual",
+      "人工",
+      "手動",
+      "手动"
+    ],
+    "correction": [
+      "correction",
+      "corrections",
+      "修正",
+      "更正"
+    ],
+    "concurrency": [
+      "concurrency",
+      "concurrent",
+      "並行",
+      "并发"
+    ],
+    "conflict": [
+      "conflict",
+      "conflicts",
+      "contradiction",
+      "contradicts",
+      "矛盾",
+      "衝突",
+      "冲突"
+    ],
+    "schema": [
+      "schema",
+      "結構版本",
+      "資料結構",
+      "数据库结构"
+    ],
+    "generation": [
+      "generation",
+      "世代"
+    ],
+    "journal": [
+      "journal",
+      "rollback",
+      "回滾日誌",
+      "回滚日志"
+    ],
+    "wal": [
+      "wal",
+      "write-ahead log",
+      "預寫日誌"
+    ],
+    "client": [
+      "client",
+      "clients",
+      "客戶端",
+      "客户端"
+    ],
+    "connection": [
+      "connection",
+      "connect",
+      "連接",
+      "連線",
+      "连接"
+    ],
+    "handshake": [
+      "handshake",
+      "握手"
+    ],
+    "revoke": [
+      "revoke",
+      "revocation",
+      "撤銷",
+      "撤销"
+    ],
+    "restart": [
+      "restart",
+      "reopen",
+      "重啟",
+      "重新開啟",
+      "重启"
+    ],
+    "model": [
+      "model",
+      "models",
+      "模型"
+    ],
+    "install": [
+      "install",
+      "installation",
+      "安裝",
+      "安装"
+    ],
+    "download": [
+      "download",
+      "downloads",
+      "下載",
+      "下载"
+    ],
+    "network": [
+      "network",
+      "網路",
+      "网络"
+    ],
+    "offline": [
+      "offline",
+      "離線",
+      "离线"
+    ],
+    "export": [
+      "export",
+      "匯出",
+      "导出"
+    ],
+    "import": [
+      "import",
+      "匯入",
+      "导入"
+    ],
+    "approval": [
+      "approval",
+      "approve",
+      "批准",
+      "同意",
+      "approved",
+      "approving"
+    ],
+    "preview": [
+      "preview",
+      "預覽",
+      "预览"
+    ],
+    "unknown": [
+      "unknown",
+      "結果未知",
+      "結果不明",
+      "未知"
+    ],
+    "retry": [
+      "retry",
+      "retries",
+      "重試",
+      "重试"
+    ],
+    "timeout": [
+      "timeout",
+      "逾時",
+      "超時",
+      "超时"
+    ],
+    "deletion": [
+      "delete",
+      "deletion",
+      "remove",
+      "刪除",
+      "删除",
+      "deleted",
+      "removing",
+      "removed",
+      "移除"
+    ],
+    "cleanup": [
+      "cleanup",
+      "clean up",
+      "清理"
+    ],
+    "compression": [
+      "compression",
+      "compress",
+      "壓縮",
+      "压缩"
+    ],
+    "synchronization": [
+      "synchronization",
+      "sync",
+      "同步"
+    ],
+    "authentication": [
+      "authentication",
+      "authenticate",
+      "身分驗證",
+      "身份驗證",
+      "身份验证"
+    ],
+    "password": [
+      "password",
+      "passwords",
+      "密碼",
+      "密码"
+    ],
+    "certificate": [
+      "certificate",
+      "certificates",
+      "憑證",
+      "证书"
+    ],
+    "port": [
+      "port",
+      "ports",
+      "連接埠",
+      "端口"
+    ],
+    "protocol": [
+      "protocol",
+      "通訊協定",
+      "協定",
+      "协议"
+    ],
+    "deployment": [
+      "deployment",
+      "deploy",
+      "部署"
+    ],
+    "release": [
+      "release",
+      "發布",
+      "發佈",
+      "发布"
+    ],
+    "rollback": [
+      "rollback plan",
+      "回退",
+      "回復舊版"
+    ],
+    "pagination": [
+      "pagination",
+      "paging",
+      "分頁",
+      "分页"
+    ],
+    "rendering": [
+      "rendering",
+      "render",
+      "渲染",
+      "繪製",
+      "绘制"
+    ],
+    "gpu": [
+      "gpu",
+      "圖形處理器",
+      "顯示卡"
+    ],
+    "cpu": [
+      "cpu",
+      "處理器",
+      "处理器"
+    ],
+    "scheduling": [
+      "scheduling",
+      "schedule",
+      "排程",
+      "调度"
+    ],
+    "notification": [
+      "notification",
+      "notifications",
+      "通知"
+    ],
+    "billing": [
+      "billing",
+      "計費",
+      "计费"
+    ],
+    "budget": [
+      "budget",
+      "預算",
+      "预算"
+    ],
+    "owner": [
+      "owner",
+      "responsible",
+      "負責人",
+      "负责人"
+    ],
+    "deadline": [
+      "deadline",
+      "due date",
+      "截止日期",
+      "期限"
+    ],
+    "monitoring": [
+      "monitoring",
+      "monitor",
+      "監控",
+      "监控"
+    ],
+    "alert": [
+      "alert",
+      "alerts",
+      "警報",
+      "警示",
+      "告警"
+    ],
+    "migration": [
+      "migration",
+      "migrate",
+      "遷移",
+      "迁移"
+    ],
+    "replication": [
+      "replication",
+      "複寫",
+      "复制"
+    ],
+    "availability": [
+      "availability",
+      "可用性"
+    ],
+    "failover": [
+      "failover",
+      "故障切換",
+      "故障转移"
+    ],
+    "integrity": [
+      "integrity",
+      "完整性"
+    ],
+    "verification": [
+      "verify",
+      "verification",
+      "validate",
+      "validation",
+      "核對",
+      "核对",
+      "校驗",
+      "校验",
+      "驗證",
+      "验证"
+    ],
+    "write": [
+      "write",
+      "writes",
+      "writing",
+      "寫入",
+      "写入"
+    ],
+    "outcome": [
+      "outcome",
+      "outcomes",
+      "結果",
+      "结果"
+    ],
+    "automatic": [
+      "automatic",
+      "automatically",
+      "自動",
+      "自动"
+    ],
+    "overwrite": [
+      "overwrite",
+      "overwriting",
+      "覆寫",
+      "覆盖"
+    ],
+    "shared": [
+      "shared",
+      "共用",
+      "共享"
+    ],
+    "boundary": [
+      "boundary",
+      "boundaries",
+      "scope",
+      "範圍",
+      "范围",
+      "邊界",
+      "边界"
+    ],
+    "selection": [
+      "selected",
+      "selection",
+      "選擇",
+      "选择",
+      "所選",
+      "所选"
+    ],
+    "configuration": [
+      "configuration",
+      "config",
+      "設定",
+      "配置"
+    ],
+    "termination": [
+      "terminate",
+      "termination",
+      "終止",
+      "终止"
+    ],
+    "process": [
+      "process",
+      "processes",
+      "程序",
+      "行程"
+    ],
+    "running": [
+      "running",
+      "執行中",
+      "运行中"
+    ],
+    "character": [
+      "character",
+      "characters",
+      "字元",
+      "字符"
+    ],
+    "context": [
+      "context",
+      "上下文"
+    ],
+    "source_text": [
+      "source",
+      "sources",
+      "來源",
+      "来源",
+      "溯源"
+    ],
+    "text": [
+      "text",
+      "文字",
+      "正文"
+    ],
+    "tool": [
+      "tool",
+      "tools",
+      "工具"
+    ],
+    "binding": [
+      "binding",
+      "綁定",
+      "绑定"
+    ],
+    "universe": [
+      "universe",
+      "宇宙"
+    ],
+    "geometry": [
+      "geometry",
+      "coordinate",
+      "coordinates",
+      "座標",
+      "坐标",
+      "xyz"
+    ],
+    "semantic": [
+      "semantic",
+      "語意",
+      "语义"
+    ],
+    "similarity": [
+      "similarity",
+      "相似度",
+      "相似"
+    ],
+    "list": [
+      "list",
+      "清單",
+      "列表"
+    ],
+    "experimental": [
+      "experimental",
+      "experiment",
+      "實驗",
+      "实验"
+    ],
+    "candidate": [
+      "candidate",
+      "候選",
+      "候选"
+    ],
+    "default": [
+      "default",
+      "預設",
+      "默认"
+    ],
+    "onboarding": [
+      "onboarding",
+      "first-use",
+      "首次使用",
+      "首次"
+    ],
+    "scan": [
+      "scan",
+      "scanning",
+      "掃描",
+      "扫描"
+    ],
+    "file": [
+      "file",
+      "files",
+      "檔案",
+      "文件"
+    ]
+  }
+}
